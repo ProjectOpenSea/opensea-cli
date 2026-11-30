@@ -33,6 +33,24 @@ import type {
 } from "../types/index.js"
 import { resolveChainId } from "../wallet/index.js"
 
+/**
+ * Units of the offer the request sells. The API sells one unless
+ * `units_to_fill` says otherwise. The body is hand-written JSON, so reject a
+ * value the summary cannot scale by before anything is sent.
+ */
+function unitsToFill(value: unknown): bigint {
+  if (value === undefined || value === null) return 1n
+  if (typeof value === "number" && Number.isSafeInteger(value) && value > 0) {
+    return BigInt(value)
+  }
+  if (typeof value === "string" && /^[1-9]\d*$/.test(value)) {
+    return BigInt(value)
+  }
+  throw new Error(
+    `Invalid value for units_to_fill in --body: ${JSON.stringify(value)} is not a positive integer`,
+  )
+}
+
 export function offersCommand(
   getClient: () => OpenSeaClient,
   getFormat: () => OutputFormat,
@@ -267,6 +285,7 @@ export function offersCommand(
         return (response.order as { protocol_data?: { parameters?: unknown } })
           .protocol_data?.parameters
       },
+      acceptedUnits: unitsToFill(request.units_to_fill),
       request: () =>
         client.post<CreateOfferFulfillmentActionsResponse>(
           "/api/v2/offers/fulfillment/actions",

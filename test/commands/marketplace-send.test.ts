@@ -576,6 +576,100 @@ describe("marketplace --send and --dry-run", () => {
     expect(summary.steps[1].order?.proceeds).toBe(`0.39 WETH to ${ACCOUNT}`)
   })
 
+  it("offers fulfillment-actions --dry-run shows what selling one unit of a multi-quantity offer pays", async () => {
+    // A collection offer for 10 NFTs at 0.4 WETH each: Seaport holds the
+    // total (4 WETH, 0.1 WETH fee) and fills it a tenth per NFT sold.
+    const collectionOffer = offerOrder()
+    collectionOffer.offer[0].startAmount = "4000000000000000000"
+    collectionOffer.offer[0].endAmount = "4000000000000000000"
+    Object.assign(collectionOffer.consideration[0], {
+      itemType: 4,
+      identifierOrCriteria: "0",
+      startAmount: "10",
+      endAmount: "10",
+    })
+    collectionOffer.consideration[1].startAmount = "100000000000000000"
+    collectionOffer.consideration[1].endAmount = "100000000000000000"
+    const acceptStep = {
+      acceptOfferAction: {
+        transaction: transaction({ to: SEAPORT }),
+        assetIdentifiers: [
+          {
+            contractAddress: {
+              value: "0x3333333333333333333333333333333333333333",
+            },
+            tokenId: "7",
+          },
+        ],
+      },
+    }
+    ctx.mockClient.get.mockImplementation(async (path: string) =>
+      path.startsWith("/api/v2/orders/")
+        ? {
+            order: {
+              protocol_data: {
+                parameters: { ...collectionOffer, counter: "0" },
+              },
+            },
+          }
+        : { symbol: path.includes(WETH) ? "WETH" : "ETH", decimals: 18 },
+    )
+    const summaryFor = async (body: Record<string, unknown>) => {
+      ctx.mockClient.post.mockResolvedValueOnce({ steps: [acceptStep] })
+      await offersCommand(ctx.getClient, ctx.getFormat).parseAsync(
+        ["fulfillment-actions", "--body", writeTempJson(body), "--dry-run"],
+        { from: "user" },
+      )
+      const summary = lastJson(ctx.consoleSpy) as {
+        steps: Array<{
+          description: string
+          order?: { price?: string; fees?: string[]; proceeds?: string }
+        }>
+      }
+      return summary.steps[0]
+    }
+    const body = {
+      offer: { hash: "0xoffer", chain: "base", protocol_address: SEAPORT },
+      fulfiller: { address: ACCOUNT },
+    }
+
+    // units_to_fill defaults to 1 for offers, so this sells one NFT.
+    expect(await summaryFor(body)).toMatchObject({
+      description:
+        "Sell 0x3333333333333333333333333333333333333333 #7 into the offer for 0.4 WETH through Seaport",
+      order: { price: "0.4 WETH", proceeds: `0.39 WETH to ${ACCOUNT}` },
+    })
+    expect(await summaryFor({ ...body, units_to_fill: 3 })).toMatchObject({
+      order: { price: "1.2 WETH", proceeds: `1.17 WETH to ${ACCOUNT}` },
+    })
+    expect(await summaryFor({ ...body, units_to_fill: "3" })).toMatchObject({
+      order: { price: "1.2 WETH", proceeds: `1.17 WETH to ${ACCOUNT}` },
+    })
+  })
+
+  it("offers fulfillment-actions refuses a units_to_fill that is not a positive integer before sending the request", async () => {
+    const body = {
+      offer: { hash: "0xoffer", chain: "base", protocol_address: SEAPORT },
+      fulfiller: { address: ACCOUNT },
+    }
+    for (const units of [0, -1, 1.5, "abc", "01", true]) {
+      await expect(
+        offersCommand(ctx.getClient, ctx.getFormat).parseAsync(
+          [
+            "fulfillment-actions",
+            "--body",
+            writeTempJson({ ...body, units_to_fill: units }),
+            "--dry-run",
+          ],
+          { from: "user" },
+        ),
+      ).rejects.toThrow(
+        `Invalid value for units_to_fill in --body: ${JSON.stringify(units)} is not a positive integer`,
+      )
+    }
+    expect(ctx.mockClient.post).not.toHaveBeenCalled()
+  })
+
   it("offers fulfillment-actions --send refuses to sell when the offer's terms cannot be loaded", async () => {
     const wallet = createMockWallet()
     walletMock.createWalletFromEnv.mockReturnValue(wallet)

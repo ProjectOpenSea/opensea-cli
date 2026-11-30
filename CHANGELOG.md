@@ -1,5 +1,18 @@
 # @opensea/cli
 
+## 5.5.1
+
+### Patch Changes
+
+- 9606355: `opensea offers fulfillment-actions` summaries (`--dry-run` and the `--send` confirmation) show the price, fees and proceeds for the units the sale fills, not the whole multi-quantity offer. The sale fills one unit unless the request body sets `units_to_fill`, which must be a positive integer.
+- f45c5bb: Move README code examples into `examples/` files that the package type-check covers, so a renamed method or parameter fails CI instead of leaving a stale README. The type-check found three README examples that did not compile against the current API, now fixed: the CLI client's `apiKey` from an unchecked env var, `toCloudflareHandler` taking the handler config rather than a built handler, and `signX402Payment` taking `signer` rather than `account`.
+- Updated dependencies [f45c5bb]
+- Updated dependencies [9606355]
+- Updated dependencies [3c54cd0]
+  - @opensea/sdk@14.5.1
+  - @opensea/api-types@0.20.4
+  - @opensea/wallet-adapters@2.0.1
+
 ## 5.5.0
 
 ### Minor Changes
