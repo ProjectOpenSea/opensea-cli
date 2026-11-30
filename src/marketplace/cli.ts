@@ -261,6 +261,8 @@ export async function runMarketplaceSteps<T>(args: {
   orderChain?: string
   /** Fetches the offer being accepted, so the summary can show its terms. */
   acceptedOffer?: () => Promise<unknown>
+  /** Units of the accepted offer the request sells. */
+  acceptedUnits?: bigint
   /** NFT recipient the request names, when it differs from the account. */
   recipient?: string
 }): Promise<void> {
@@ -326,6 +328,7 @@ export async function runMarketplaceSteps<T>(args: {
           ),
         ],
         acceptedOffer: await loadAcceptedOffer(steps),
+        acceptedUnits: args.acceptedUnits,
         recipient: args.recipient,
       },
     )
@@ -384,7 +387,12 @@ export async function runMarketplaceSteps<T>(args: {
     steps,
     args.account,
     currencyLookup(client),
-    { warnings, acceptedOffer, recipient: args.recipient },
+    {
+      warnings,
+      acceptedOffer,
+      acceptedUnits: args.acceptedUnits,
+      recipient: args.recipient,
+    },
   )
   for (const warning of summary.warnings ?? []) {
     console.error(`Warning: ${warning}`)

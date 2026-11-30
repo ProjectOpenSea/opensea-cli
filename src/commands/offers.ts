@@ -267,6 +267,8 @@ export function offersCommand(
         return (response.order as { protocol_data?: { parameters?: unknown } })
           .protocol_data?.parameters
       },
+      // The API sells one unit of an offer unless units_to_fill says otherwise.
+      acceptedUnits: BigInt(request.units_to_fill ?? 1),
       request: () =>
         client.post<CreateOfferFulfillmentActionsResponse>(
           "/api/v2/offers/fulfillment/actions",

@@ -354,6 +354,31 @@ async function describeTransaction(
 }
 
 /**
+ * The part of an offer that selling `units` into it fills. Seaport scales
+ * every item of a partial fill by `units` over the quantity the offer asks
+ * for, so selling one NFT into an offer for ten pays a tenth of its amount
+ * and fees.
+ */
+function filledPart(
+  order: SeaportOrderComponents,
+  units: bigint,
+): SeaportOrderComponents {
+  const wanted = order.consideration.find(item => !isPaymentItem(item))
+  const quantity = wanted ? BigInt(wanted.startAmount) : 0n
+  if (quantity === 0n || units >= quantity) return order
+  const scale = <I extends SeaportItem>(item: I): I => ({
+    ...item,
+    startAmount: ((BigInt(item.startAmount) * units) / quantity).toString(),
+    endAmount: ((BigInt(item.endAmount) * units) / quantity).toString(),
+  })
+  return {
+    ...order,
+    offer: order.offer.map(scale),
+    consideration: order.consideration.map(scale),
+  }
+}
+
+/**
  * Describe a checked plan for a person to confirm: items, prices in human
  * units, fees and their recipients, and every address a step touches.
  */
@@ -365,6 +390,8 @@ export async function summarizePlan(
     warnings?: string[]
     /** The offer an `acceptOfferAction` fills, for its price, fees and proceeds. */
     acceptedOffer?: SeaportOrderComponents
+    /** Units the `acceptOfferAction` sells into `acceptedOffer`. Defaults to 1. */
+    acceptedUnits?: bigint
     /** Where bought NFTs go, when the request names a recipient other than the account. */
     recipient?: string
   },
@@ -405,7 +432,7 @@ export async function summarizePlan(
       const acceptedOffer =
         step.action === "acceptOfferAction" && options?.acceptedOffer
           ? await summarizeOrder(
-              options.acceptedOffer,
+              filledPart(options.acceptedOffer, options.acceptedUnits ?? 1n),
               "offer",
               amounts,
               step.chainId,
