@@ -141,6 +141,8 @@ export type PortfolioHistoryResponse = Schemas["PortfolioHistoryResponse"]
 export type ProfileCollectionsResponse = Schemas["ProfileCollectionsResponse"]
 export type WalletPnlResponse = Schemas["WalletPnlResponse"]
 export type ClosedPositionsResponse = Schemas["ClosedPositionsResponse"]
+export type NftPositionsResponse = Schemas["NftPositionsResponse"]
+export type TraderLeaderboardResponse = Schemas["TraderLeaderboardResponse"]
 export type ClosedPositionResponse = Schemas["ClosedPositionResponse"]
 export type PositionTokenTransfersResponse =
   Schemas["PositionTokenTransfersResponse"]
@@ -385,3 +387,17 @@ export type CollectionOfferAggregatesQuery =
   OperationQueryParams<"get_collection_offer_aggregates">
 export type AccountQuery = OperationQueryParams<"get_account">
 export type GroupNftQuery = OperationQueryParams<"list_nfts_by_group">
+export type NftPositionsQuery = OperationQueryParams<"get_nft_positions">
+export type NftPositionsOptions = Camelize<
+  Omit<NftPositionsQuery, "cursor">
+> & {
+  next?: NftPositionsQuery["cursor"]
+}
+export type TraderLeaderboardQuery =
+  OperationQueryParams<"get_trader_leaderboard">
+export type TraderLeaderboardOptions = Omit<
+  TraderLeaderboardQuery,
+  "cursor"
+> & {
+  next?: TraderLeaderboardQuery["cursor"]
+}

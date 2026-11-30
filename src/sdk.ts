@@ -87,6 +87,9 @@ import type {
   NftAnalyticsResponse,
   NftBatchResponse,
   NftDetailed,
+  NftPositionsOptions,
+  NftPositionsQuery,
+  NftPositionsResponse,
   Offer,
   OfferFulfillmentDataRequest,
   OhlcvResponse,
@@ -135,6 +138,9 @@ import type {
   ToolUsageRequest,
   ToolUsageResponse,
   TopPfpCollectionsResponse,
+  TraderLeaderboardOptions,
+  TraderLeaderboardQuery,
+  TraderLeaderboardResponse,
   TraitFilter,
   TraitFloorsResponse,
   TransactionReceiptRequest,
@@ -210,6 +216,7 @@ export class OpenSeaCLI {
   readonly accounts: AccountsAPI
   readonly agent: AgentAPI
   readonly tokens: TokensAPI
+  readonly traders: TradersAPI
   readonly search: SearchAPI
   readonly signals: SignalsAPI
   readonly swaps: SwapsAPI
@@ -231,6 +238,7 @@ export class OpenSeaCLI {
     this.accounts = new AccountsAPI(this.client)
     this.agent = new AgentAPI(this.client)
     this.tokens = new TokensAPI(this.client)
+    this.traders = new TradersAPI(this.client)
     this.search = new SearchAPI(this.client)
     this.signals = new SignalsAPI(this.client)
     this.swaps = new SwapsAPI(this.client)
@@ -1726,6 +1734,23 @@ class AccountsAPI {
     return this.client.get(`/api/v2/account/${pathSegment(address)}/pnl`)
   }
 
+  /** Fetch NFT positions using an API key and a wallet identity token. */
+  async nftPositions(
+    address: string,
+    options?: NftPositionsOptions,
+  ): Promise<NftPositionsResponse> {
+    return this.client.get(
+      `/api/v2/account/${pathSegment(address)}/nft_positions`,
+      {
+        state: options?.state,
+        chains: options?.chains,
+        sort_by: options?.sortBy,
+        limit: options?.limit,
+        cursor: options?.next,
+      } satisfies NftPositionsQuery,
+    )
+  }
+
   async closedPositions(
     address: string,
     options?: { sortBy?: string; limit?: number; next?: string },
@@ -1970,6 +1995,21 @@ class AgentAPI {
   }
 }
 
+class TradersAPI {
+  constructor(private client: OpenSeaClient) {}
+
+  /** Rank public traders by P&L from OpenSea token trades. */
+  async list(
+    options?: TraderLeaderboardOptions,
+  ): Promise<TraderLeaderboardResponse> {
+    return this.client.get("/api/v2/traders", {
+      timeframe: options?.timeframe,
+      limit: options?.limit,
+      cursor: options?.next,
+    } satisfies TraderLeaderboardQuery)
+  }
+}
+
 class TokensAPI {
   constructor(private client: OpenSeaClient) {}
 
@@ -2189,7 +2229,10 @@ export class SwapsAPI {
       toChain: string
       toAddress: string
       quantity: string
+      /** @deprecated Use `slippageBps`. Percentage points (0.15 = 0.15%). */
       slippage?: number
+      /** Slippage tolerance in basis points (0 to 5000, 50 = 0.5%). */
+      slippageBps?: number
       recipient?: string
       address?: string
     },

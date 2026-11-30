@@ -447,6 +447,16 @@ opensea tokens activity-stats <chain> <address> [--windows <windows>]
 `--windows` takes a comma-separated list of `5m`, `1h`, `4h` and `24h`.
 Without it, the API returns every available materialized window.
 
+## Trader rankings
+
+```bash
+opensea traders list [--timeframe <one_day|seven_days|thirty_days>] [--limit <n>] [--next <cursor>]
+```
+
+Ranks the top 200 public OpenSea accounts by token P&L from OpenSea trades.
+The default window is seven days. Pages can be short or empty when profiles
+are no longer public. Follow the returned `next` cursor while it is present.
+
 ## Profile
 
 ```bash
@@ -488,9 +498,9 @@ or owned by another account. Signals cannot be edited.
 ## Swaps
 
 ```bash
-opensea swaps quote --from-chain <chain> --from-address <address> --to-chain <chain> --to-address <address> --quantity <quantity> --address <address> [--slippage <slippage>] [--recipient <recipient>] [--out <file>]
+opensea swaps quote --from-chain <chain> --from-address <address> --to-chain <chain> --to-address <address> --quantity <quantity> --address <address> [--slippage-bps <bps>] [--recipient <recipient>] [--out <file>]
 opensea swaps execute --quote <file> [--max-age <seconds>] [--wallet-provider <provider>] [--dry-run]
-opensea swaps execute --from-chain <chain> --from-address <address> --to-chain <chain> --to-address <address> --quantity <quantity> [--slippage <slippage>] [--recipient <recipient>] [--wallet-provider <provider>] [--dry-run]
+opensea swaps execute --from-chain <chain> --from-address <address> --to-chain <chain> --to-address <address> --quantity <quantity> [--slippage-bps <bps>] [--recipient <recipient>] [--wallet-provider <provider>] [--dry-run]
 ```
 
 Quote options also include:
@@ -499,6 +509,16 @@ Quote options also include:
 | --- | --- |
 | `--single-transaction-only` | Require a route that fits in one transaction |
 | `--transaction-format instructions\|serialized` | Choose Solana instructions (default) or unsigned base64 v0 bytes |
+| `--compute-unit-limit <units>` | Set the Solana compute unit limit |
+| `--compute-unit-price-micro-lamports <amount>` | Set the Solana compute unit price as a decimal integer string |
+| `--jito-tip-lamports <amount>` | Set the canonical Jito tip as a decimal integer string |
+| `--swap-provider jupiter` | Require Jupiter for a one-to-one, same-chain Solana swap |
+
+Compute and tip controls apply to self-funded unsigned Solana v0 swaps. A price of zero disables the
+priority fee. A tip of zero requests a route that can run without a canonical tip or bundle. A
+positive tip requires Jito bundle submission and is incompatible with `--single-transaction-only`.
+The Jupiter selector leaves the downstream venues and program IDs to Jupiter. If Jupiter cannot
+build the route, the API returns an error.
 
 These controls reach the API in both direct output and `--out` mode. The API validates combinations
 and supported routes. Raw route quantities and marketplace-fee amounts remain decimal strings.
@@ -521,14 +541,26 @@ re-quoting. It refuses:
 - a quote built for an address other than the signing wallet
 - a quote with a transaction on a chain other than its `from_chain`
 
-`execute` without `--quote` fetches a fresh quote and signs it, so only `--slippage` bounds how far
-it can drift from a quote shown earlier.
+`execute` without `--quote` fetches a fresh quote and signs it, so only its slippage setting (`--slippage-bps`, or the
+deprecated `--slippage`) bounds how far it can drift from a quote shown earlier.
+
+`--slippage-bps` sets the slippage tolerance in basis points, from 0 to 5000 (50 = 0.5%). Without it the API uses 1 bp. `--slippage` is deprecated: it takes percentage points (0.15 = 0.15%), not a fraction, and cannot be combined with `--slippage-bps`.
 
 ## Accounts
 
 ```bash
 opensea accounts get <address> [--include wallets]
+opensea accounts nft-positions <address> [--state <OPEN|CLOSED>] [--chains <chains>] [--sort-by <field>] [--limit <n>] [--next <cursor>]
 ```
+
+NFT positions require an API key and a wallet identity token from
+`opensea login`. The requested wallet can differ from the signed-in wallet
+because the endpoint returns public onchain history for verified collections.
+A valid wallet identity token needs no additional scope for this endpoint.
+Responses use `Cache-Control: no-store`. Sort by `RECENT` (default), `OLDEST`,
+`HIGHEST_PNL`, or `LOWEST_PNL`. Filters and sorts apply within the 1,000 most
+recently opened episodes in the requested state. Page size caps the number
+of returned rows. Processing cost depends on the wallet's inventory.
 
 `mark-agent` and `remove-agent`, the old wallet-level agent flag, are gone.
 An agent is now an account; use the `agent` commands below.

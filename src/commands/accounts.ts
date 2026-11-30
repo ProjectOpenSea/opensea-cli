@@ -1,4 +1,4 @@
-import { Command } from "commander"
+import { Command, Option } from "commander"
 import type { OpenSeaClient } from "../client.js"
 import type { OutputFormat } from "../output.js"
 import { formatOutput, outputGet } from "../output.js"
@@ -11,6 +11,8 @@ import {
 } from "../parse.js"
 import type {
   FavoriteResponse,
+  NftPositionsOptions,
+  NftPositionsQuery,
   TokenBalanceSortBy,
   WalletVisibilityResponse,
   WatchlistRequest,
@@ -370,6 +372,53 @@ export function accountsCommand(
         `/api/v2/account/${pathSegment(address)}/pnl`,
       )
     })
+
+  addPaginationOptions(
+    cmd
+      .command("nft-positions")
+      .description("Get open and closed NFT positions (requires wallet login)")
+      .argument("<address>", "Wallet address")
+      .addOption(
+        new Option("--state <state>", "Filter by position state").choices([
+          "OPEN",
+          "CLOSED",
+        ]),
+      )
+      .option("--chains <chains>", "Comma-separated chain slugs")
+      .addOption(
+        new Option("--sort-by <field>", "Sort positions").choices([
+          "RECENT",
+          "OLDEST",
+          "HIGHEST_PNL",
+          "LOWEST_PNL",
+        ]),
+      ),
+    "Number of results (max 100)",
+    "50",
+  ).action(
+    async (
+      address: string,
+      options: Omit<NftPositionsOptions, "chains" | "limit"> & {
+        chains?: string
+        limit: string
+      },
+    ) => {
+      await outputGet(
+        getClient(),
+        getFormat(),
+        `/api/v2/account/${pathSegment(address)}/nft_positions`,
+        {
+          state: options.state,
+          chains: options.chains
+            ?.split(",")
+            .map(chain => chain.trim()) as NftPositionsQuery["chains"],
+          sort_by: options.sortBy,
+          limit: parseIntOption(options.limit, "--limit"),
+          cursor: options.next,
+        } satisfies NftPositionsQuery,
+      )
+    },
+  )
 
   addPaginationOptions(
     cmd

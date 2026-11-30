@@ -3,7 +3,12 @@ import { Command, Option } from "commander"
 import type { OpenSeaClient } from "../client.js"
 import type { OutputFormat } from "../output.js"
 import { formatOutput, outputGet } from "../output.js"
-import { parseFloatOption, readJsonBodyOption } from "../parse.js"
+import {
+  parseFloatOption,
+  parseIntOption,
+  parseTokenIdOption,
+  readJsonBodyOption,
+} from "../parse.js"
 import {
   checkSavedSwapQuote,
   DEFAULT_SAVED_QUOTE_MAX_AGE_SECONDS,
@@ -24,6 +29,11 @@ import {
   WALLET_PROVIDERS,
   WrongChainTypeError,
 } from "../wallet/index.js"
+
+const SLIPPAGE_BPS_HELP =
+  "Slippage tolerance in basis points (0 to 5000, 50 = 0.5%; default: 1)"
+const SLIPPAGE_HELP =
+  "Deprecated: use --slippage-bps. Slippage in percentage points (0 to 0.5, 0.15 = 0.15%)"
 
 export function swapsCommand(
   getClient: () => OpenSeaClient,
@@ -53,10 +63,10 @@ export function swapsCommand(
       "Amount to swap (decimals like 0.1 are auto-converted to smallest units)",
     )
     .requiredOption("--address <address>", "Wallet address executing the swap")
-    .option(
-      "--slippage <slippage>",
-      "Slippage tolerance (0.0 to 0.5, default: 0.01)",
+    .option("--slippage-bps <bps>", SLIPPAGE_BPS_HELP, value =>
+      parseIntOption(value, "--slippage-bps"),
     )
+    .option("--slippage <slippage>", SLIPPAGE_HELP)
     .option(
       "--recipient <recipient>",
       "Recipient address (defaults to sender address)",
@@ -70,6 +80,27 @@ export function swapsCommand(
         "--transaction-format <format>",
         "Solana transaction output format",
       ).choices(["instructions", "serialized"]),
+    )
+    .option(
+      "--compute-unit-limit <units>",
+      "Solana compute unit limit",
+      value => parseIntOption(value, "--compute-unit-limit"),
+    )
+    .option(
+      "--compute-unit-price-micro-lamports <amount>",
+      "Solana compute unit price as a decimal integer string",
+      value => parseTokenIdOption(value, "--compute-unit-price-micro-lamports"),
+    )
+    .option(
+      "--jito-tip-lamports <amount>",
+      "Solana Jito tip as a decimal integer string",
+      value => parseTokenIdOption(value, "--jito-tip-lamports"),
+    )
+    .addOption(
+      new Option(
+        "--swap-provider <provider>",
+        "Require a specific router for a same-chain Solana swap",
+      ).choices(["jupiter"]),
     )
     .option(
       "--out <file>",
@@ -138,10 +169,10 @@ export function swapsCommand(
       "--quantity <quantity>",
       "Amount to swap (decimals like 0.1 are auto-converted to smallest units; required unless --quote)",
     )
-    .option(
-      "--slippage <slippage>",
-      "Slippage tolerance (0.0 to 0.5, default: 0.01)",
+    .option("--slippage-bps <bps>", SLIPPAGE_BPS_HELP, value =>
+      parseIntOption(value, "--slippage-bps"),
     )
+    .option("--slippage <slippage>", SLIPPAGE_HELP)
     .option(
       "--recipient <recipient>",
       "Recipient address (defaults to wallet address)",
@@ -276,6 +307,7 @@ type QuoteShape = {
 
 type ExecuteOptions = Partial<QuoteShape> & {
   slippage?: string
+  slippageBps?: number
   recipient?: string
   quote?: string
   maxAge?: string
@@ -294,6 +326,7 @@ const QUOTE_FLAGS = [
 const QUOTE_SHAPING_FLAGS = [
   ...QUOTE_FLAGS,
   ["slippage", "--slippage <slippage>"],
+  ["slippageBps", "--slippage-bps <bps>"],
   ["recipient", "--recipient <recipient>"],
 ] as const
 
@@ -331,7 +364,7 @@ function describeSavedQuote(saved: SavedSwapQuote): string {
     // The API fills total_price_usd from the tokens sent and total_cost_usd
     // from the tokens received, the reverse of what the OpenAPI field
     // descriptions say. Label by what the API returns.
-    `  Sends about $${response.quote.total_price_usd}, receives about $${response.quote.total_cost_usd} (USD estimates), slippage ${response.quote.slippage_tolerance}`,
+    `  Sends about $${response.quote.total_price_usd}, receives about $${response.quote.total_cost_usd} (USD estimates), slippage ${describeSlippage(response.quote)}`,
   ]
   lines.push(
     `  Recipient: ${request.recipient ?? `${request.address} (the wallet)`}`,
@@ -344,4 +377,11 @@ function describeSavedQuote(saved: SavedSwapQuote): string {
     )
   })
   return lines.join("\n")
+}
+
+// Quotes saved before the API reported slippage_bps carry only percentage points.
+function describeSlippage(quote: SavedSwapQuote["response"]["quote"]): string {
+  return quote.slippage_bps === undefined
+    ? `${quote.slippage_tolerance}%`
+    : `${quote.slippage_bps} bps`
 }

@@ -1,5 +1,27 @@
 # @opensea/cli
 
+## 5.5.0
+
+### Minor Changes
+
+- 3b83c1d: Add `--slippage-bps` to `opensea swaps quote` and `opensea swaps execute`, plus `slippageBps` to the CLI SDK's swap methods, for slippage tolerance in basis points (0 to 5000, 50 = 0.5%). `--slippage` and `slippage` are deprecated: they take percentage points (0.15 = 0.15%). Saved quote summaries show slippage in basis points. The OpenSea SDK docs show `slippageBps` for `getSwapQuote`.
+- 351f2f5: Add read methods and CLI commands for public OpenSea token trader rankings and wallet-authenticated NFT position history.
+- 5175d71: Expose compute budget and Jito tip controls for unsigned Solana swap quotes and transaction preparation. Add the option to require Jupiter for a one-to-one, same-chain Solana swap.
+
+### Patch Changes
+
+- Updated dependencies [3b83c1d]
+- Updated dependencies [351f2f5]
+- Updated dependencies [5e8f09c]
+- Updated dependencies [46d2c20]
+- Updated dependencies [5175d71]
+- Updated dependencies [5175d71]
+- Updated dependencies [c035470]
+- Updated dependencies [69e833d]
+- Updated dependencies [9b905ae]
+  - @opensea/sdk@14.5.0
+  - @opensea/api-types@0.20.3
+
 ## 5.4.0
 
 ### Minor Changes

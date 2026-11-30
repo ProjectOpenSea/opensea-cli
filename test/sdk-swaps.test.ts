@@ -406,6 +406,7 @@ describe("SwapsAPI saved quotes", () => {
           marketplace_fee_bps: 45,
           route_errors: [],
           routes: [],
+          slippage_bps: 1,
           slippage_tolerance: 0.01,
           total_cost_usd: 0.21,
           total_price_usd: 0.2,
@@ -692,6 +693,11 @@ describe("SwapsAPI saved quotes", () => {
       "a non-numeric slippage",
       { ...valid(), request: { ...savedQuote().request, slippage: "1%" } },
       "request.slippage must be a number",
+    ],
+    [
+      "a fractional slippage_bps",
+      { ...valid(), request: { ...savedQuote().request, slippage_bps: 0.5 } },
+      "request.slippage_bps must be an integer",
     ],
     [
       "an empty recipient",

@@ -22,6 +22,7 @@ vi.mock("../src/commands/index.js", () => ({
   signalsCommand: () => new Command("signals"),
   swapsCommand: () => new Command("swaps"),
   tokenGroupsCommand: () => new Command("token-groups"),
+  tradersCommand: () => new Command("traders"),
   tokensCommand: () => new Command("tokens"),
   toolsCommand: () => new Command("tools"),
   transactionsCommand: () => new Command("transactions"),

@@ -130,6 +130,12 @@ export function parseSavedSwapQuote(value: unknown): SavedSwapQuote {
   ) {
     throw malformed("request.slippage must be a number")
   }
+  if (
+    request.slippage_bps !== undefined &&
+    !Number.isSafeInteger(request.slippage_bps)
+  ) {
+    throw malformed("request.slippage_bps must be an integer")
+  }
   if (request.recipient !== undefined) {
     requireString(request, "recipient", "request")
   }

@@ -247,6 +247,20 @@ with `chain`, or `byNFT`.
 const account = await client.accounts.get("0x123...")
 ```
 
+NFT positions require `authToken` with the API key in `OpenSeaCLI` configuration.
+
+```typescript
+const { positions, next: nextPositionPage } = await client.accounts.nftPositions("0x123...", {
+  state: "OPEN",
+  chains: ["base"],
+  sortBy: "RECENT",
+  limit: 10,
+})
+```
+
+The response follows the REST contract. Unknown cost basis and valuation
+remain null, and the server marks the response `no-store`.
+
 ## Agent accounts
 
 An agent is an account, not a flag on a wallet. Ownership is a relationship
@@ -308,6 +322,18 @@ const activity = await client.tokens.activityStats(
 `activityStats` returns the REST response shape, including `computed_at`,
 `volume_usd` and `average_trade_usd`. A requested window with no swaps is left
 out of `windows`.
+
+## Trader rankings
+
+```typescript
+const { traders, next: nextTraderPage } = await client.traders.list({
+  timeframe: "one_day",
+  limit: 10,
+})
+```
+
+Ranks public accounts by P&L from OpenSea token trades. P&L values are decimal
+strings. Follow `nextTraderPage` when present, even on a short page.
 
 ## Search
 
@@ -386,7 +412,7 @@ const { quote, transactions } = await client.swaps.quote({
   toAddress: "0x3ec2156d4c0a9cbdab4a016633b7bcf6a8d68ea2",
   quantity: "1000000",
   address: "0x21130e908bba2d41b63fbca7caa131285b8724f8",
-  slippage: 0.01,
+  slippageBps: 50, // 0.5%
   recipient: "0x...",
 })
 ```

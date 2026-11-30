@@ -20,7 +20,7 @@ describe("swapsCommand", () => {
     expect(subcommands).toContain("quote")
   })
 
-  it("forwards the Solana quote format and single-transaction constraint", async () => {
+  it("forwards Solana quote options and preserves exact integer strings", async () => {
     ctx.mockClient.get.mockResolvedValue({ quote: {}, transactions: [] })
     await swapsCommand(ctx.getClient, ctx.getFormat).parseAsync(
       [
@@ -40,6 +40,14 @@ describe("swapsCommand", () => {
         "--single-transaction-only",
         "--transaction-format",
         "serialized",
+        "--compute-unit-limit",
+        "400000",
+        "--compute-unit-price-micro-lamports",
+        "9007199254740993",
+        "--jito-tip-lamports",
+        "0",
+        "--swap-provider",
+        "jupiter",
       ],
       { from: "user" },
     )
@@ -48,6 +56,10 @@ describe("swapsCommand", () => {
       expect.objectContaining({
         single_transaction_only: true,
         transaction_format: "serialized",
+        compute_unit_limit: 400000,
+        compute_unit_price_micro_lamports: "9007199254740993",
+        jito_tip_lamports: "0",
+        swap_provider: "jupiter",
       }),
     )
   })
@@ -122,5 +134,65 @@ describe("swapsCommand", () => {
         recipient: "0xddd",
       }),
     )
+  })
+
+  it("quote subcommand sends --slippage-bps as an integer slippage_bps", async () => {
+    ctx.mockClient.get.mockResolvedValue({ quote: {}, transactions: [] })
+
+    const cmd = swapsCommand(ctx.getClient, ctx.getFormat)
+    await cmd.parseAsync(
+      [
+        "quote",
+        "--from-chain",
+        "base",
+        "--from-address",
+        "0xaaa",
+        "--to-chain",
+        "base",
+        "--to-address",
+        "0xbbb",
+        "--quantity",
+        "1000",
+        "--address",
+        "0xccc",
+        "--slippage-bps",
+        "50",
+      ],
+      { from: "user" },
+    )
+
+    const params = ctx.mockClient.get.mock.calls[0][1]
+    expect(params.slippage_bps).toBe(50)
+    expect(params.slippage).toBeUndefined()
+  })
+
+  it("quote subcommand rejects a non-integer --slippage-bps before requesting", async () => {
+    const cmd = swapsCommand(ctx.getClient, ctx.getFormat)
+    cmd.exitOverride()
+    cmd.commands.find(c => c.name() === "quote")?.exitOverride()
+
+    await expect(
+      cmd.parseAsync(
+        [
+          "quote",
+          "--from-chain",
+          "base",
+          "--from-address",
+          "0xaaa",
+          "--to-chain",
+          "base",
+          "--to-address",
+          "0xbbb",
+          "--quantity",
+          "1000",
+          "--address",
+          "0xccc",
+          "--slippage-bps",
+          "0.5",
+        ],
+        { from: "user" },
+      ),
+    ).rejects.toThrow('"0.5" is not an integer')
+    expect(ctx.mockClient.get).not.toHaveBeenCalled()
   })
 })

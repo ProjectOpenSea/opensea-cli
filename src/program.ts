@@ -28,6 +28,7 @@ import {
   tokenGroupsCommand,
   tokensCommand,
   toolsCommand,
+  tradersCommand,
   transactionsCommand,
   walletCommand,
   whoamiCommand,
@@ -180,6 +181,7 @@ export function createProgram(): Command {
   program.addCommand(agentCommand(getClient, getFormat))
   program.addCommand(profileCommand(getClient, getFormat))
   program.addCommand(tokensCommand(getClient, getFormat))
+  program.addCommand(tradersCommand(getClient, getFormat))
   program.addCommand(tokenGroupsCommand(getClient, getFormat))
   program.addCommand(
     authCommand(

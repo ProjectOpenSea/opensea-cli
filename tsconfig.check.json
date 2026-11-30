@@ -3,7 +3,10 @@
   "compilerOptions": {
     "rootDir": ".",
     "noEmit": true,
-    "types": ["vitest/globals"]
+    "types": ["vitest/globals"],
+    "paths": {
+      "@opensea/cli": ["./src/index.ts"]
+    }
   },
-  "include": ["./src/**/*", "test"]
+  "include": ["./src/**/*", "test", "examples"]
 }

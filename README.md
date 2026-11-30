@@ -130,50 +130,11 @@ Global options include `--api-key`, `--chain` (default `ethereum`), `--format` (
 
 ## Programmatic SDK
 
-```typescript
-import { OpenSeaCLI, OpenSeaAPIError } from "@opensea/cli"
-
-const client = new OpenSeaCLI({ apiKey: process.env.OPENSEA_API_KEY })
-
-const collection = await client.collections.get("mfers")
-const { nfts } = await client.nfts.listByCollection("mfers", { limit: 5 })
-const { listings } = await client.listings.best("mfers", { limit: 10 })
-const fulfillment = await client.listings.fulfillmentActions({
-  listing: {
-    hash: "<svm_order.id>",
-    chain: "solana",
-    protocol_address: "<protocol address>",
-  },
-  fulfiller: { address: "<buyer address>" },
-  include_optional_creator_fees: false,
-})
-const { asset_events } = await client.events.byCollection("mfers", {
-  eventType: "sale",
-})
-const { tokens } = await client.tokens.trending({ chains: ["base"], limit: 5 })
-const activity = await client.tokens.activityStats(
-  "base",
-  "0x4200000000000000000000000000000000000006",
-  { windows: ["1h", "24h"] },
-)
-const results = await client.search.query("mfers", {
-  assetTypes: ["collection"],
-  limit: 5,
-})
-const declared = await client.agent.declare()
-const { relationships } = await client.agent.list()
-
-// Error handling
-try {
-  await client.collections.get("nonexistent")
-} catch (error) {
-  if (error instanceof OpenSeaAPIError) {
-    console.error(error.statusCode)   // e.g. 404
-    console.error(error.responseBody) // raw API response
-    console.error(error.path)         // request path
-  }
-}
-```
+`OpenSeaCLI` exposes the same commands as a typed client (`client.collections.get`,
+`client.listings.best`, `client.tokens.trending`, `client.agent.declare`, and so on), and throws
+`OpenSeaAPIError` with `statusCode`, `responseBody` and `path` when a request fails.
+[examples/programmatic-client.ts](examples/programmatic-client.ts) calls each group, and CI
+type-checks it against the current source.
 
 Full reference: [docs/sdk.md](docs/sdk.md).
 

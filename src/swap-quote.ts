@@ -10,8 +10,13 @@ export function swapQuoteParams(options: SwapQuoteOptions): SwapQuoteParams {
     quantity: options.quantity,
     address: options.address,
     slippage: options.slippage,
+    slippage_bps: options.slippageBps,
     recipient: options.recipient,
     single_transaction_only: options.singleTransactionOnly,
     transaction_format: options.transactionFormat,
+    compute_unit_limit: options.computeUnitLimit,
+    compute_unit_price_micro_lamports: options.computeUnitPriceMicroLamports,
+    jito_tip_lamports: options.jitoTipLamports,
+    swap_provider: options.swapProvider,
   }
 }
