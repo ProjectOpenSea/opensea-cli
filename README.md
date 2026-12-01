@@ -25,7 +25,7 @@ Query the OpenSea API from your terminal or from TypeScript. Output defaults to 
 
 ## Install
 
-Requires Node.js 18 or newer.
+Requires Node.js 22.12.0 or newer.
 
 ```bash
 npm install -g @opensea/cli

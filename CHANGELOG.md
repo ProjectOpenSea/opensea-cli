@@ -1,5 +1,26 @@
 # @opensea/cli
 
+## 5.6.0
+
+### Minor Changes
+
+- d105ae1: Depend on `viem` directly. `@opensea/sdk` 15 runs on `@opensea/seaport-js` 6, which is built on viem, and lists viem as a required peer dependency. The CLI loads the SDK's root entry, so without its own viem dependency an install that skips peers failed with "Cannot find module 'viem'".
+
+  Raise `engines.node` from `>=18.0.0` to `>=22.12.0`, the floor `@opensea/sdk` already has (it loads the ESM-only `@noble/hashes` from CommonJS). Node 18 and 20 are past end of life. This is a minor release because a project that enforces `engines` (`engine-strict`) on Node 18 or 20 no longer installs it.
+
+### Patch Changes
+
+- Updated dependencies [88c1ee2]
+- Updated dependencies [d105ae1]
+- Updated dependencies [18a9ca5]
+- Updated dependencies [5863c4f]
+- Updated dependencies [d105ae1]
+- Updated dependencies [88c1ee2]
+- Updated dependencies [88c1ee2]
+  - @opensea/api-types@0.20.5
+  - @opensea/wallet-adapters@2.1.0
+  - @opensea/sdk@15.0.0
+
 ## 5.5.1
 
 ### Patch Changes
