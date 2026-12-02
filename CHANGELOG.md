@@ -1,5 +1,27 @@
 # @opensea/cli
 
+## 6.1.0
+
+### Minor Changes
+
+- e2d217e: Add `--contract-address` to `opensea offers by-nft`, `opensea offers best-for-nft` and `opensea listings best-for-nft`, and a `contractAddress` option to the programmatic `offers.byNFT`, `offers.bestForNFT` and `listings.bestForNFT`. It is sent as `contract_address` and picks which contract the token belongs to in a collection that spans several contracts.
+- e34e32f: Expose more REST parameters in the CLI and the programmatic SDK:
+
+  - `swaps quote --transaction-format serialized_v1` for an unsigned base64 v1 Solana transaction.
+  - `drops mint --skip-balance-check` and `drops.mint({ skipBalanceCheck })`.
+  - `collections set-creator-fee-enforcement --allow-eip7702-transfers <true|false>` and `--allow-smart-wallet-transfers <true|false>`, and the matching options on `collections.buildCreatorFeeEnforcementTransactions`.
+  - `--after` and `--before` on `events by-account`, `events by-collection` and `events by-nft`, and on `events.byAccount`, `events.byCollection` and `events.byNFT`.
+  - `accounts portfolio --chains` and `accounts.portfolio({ chains })`.
+  - `nfts list-by-account --collection` and `nfts.listByAccount({ collection })`.
+  - `nfts refresh --ignore-cache` and `nfts.refresh(chain, address, id, { ignoreCachedItemUrls })`.
+  - `singleTransactionOnly` on `swaps.execute`, passed through to the quote.
+
+### Patch Changes
+
+- Updated dependencies [e2d217e]
+- Updated dependencies [e34e32f]
+  - @opensea/sdk@16.1.0
+
 ## 6.0.0
 
 ### Major Changes

@@ -64,6 +64,34 @@ describe("swapsCommand", () => {
     )
   })
 
+  it("quote accepts --transaction-format serialized_v1", async () => {
+    ctx.mockClient.get.mockResolvedValue({ transactions: [] })
+    await swapsCommand(ctx.getClient, ctx.getFormat).parseAsync(
+      [
+        "quote",
+        "--from-chain",
+        "solana",
+        "--to-chain",
+        "solana",
+        "--from-address",
+        "native",
+        "--to-address",
+        "mint",
+        "--quantity",
+        "1000",
+        "--address",
+        "wallet",
+        "--transaction-format",
+        "serialized_v1",
+      ],
+      { from: "user" },
+    )
+    expect(ctx.mockClient.get).toHaveBeenCalledWith(
+      "/api/v2/swap/quote",
+      expect.objectContaining({ transaction_format: "serialized_v1" }),
+    )
+  })
+
   it("quote subcommand passes all required options", async () => {
     ctx.mockClient.get.mockResolvedValue({ quote: {}, transactions: [] })
 

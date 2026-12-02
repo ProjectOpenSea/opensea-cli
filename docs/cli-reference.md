@@ -160,7 +160,7 @@ opensea collections rarity-settings <slug>
 opensea collections set-rarity-setting <slug> --mode <frequency|exclude|higher_is_rarer> (--trait-type <name> | --trait-count)
 opensea collections revert-rarity-setting <slug> (--trait-type <name> | --trait-count)
 opensea collections creator-fee-enforcement <slug>
-opensea collections set-creator-fee-enforcement <slug> --enabled <true|false> [--send] [--wallet-provider <provider>]
+opensea collections set-creator-fee-enforcement <slug> --enabled <true|false> [--allow-eip7702-transfers <true|false>] [--allow-smart-wallet-transfers <true|false>] [--send] [--wallet-provider <provider>]
 opensea collections refresh <slug>
 ```
 
@@ -205,6 +205,15 @@ It refuses before sending anything when the wallet is not every transaction's
 `from`. `creator-fee-enforcement` shows whether enforcement is on and whether
 the contract supports it.
 
+On a contract that uses the Limit Break V5 transfer validator, direct sends from
+EIP-7702 wallets and smart contract wallets are blocked by default.
+`--allow-eip7702-transfers true` adds the policy update that lets EIP-7702
+wallets (OpenSea embedded wallets, MetaMask Smart Accounts) send the
+collection's NFTs directly. `--allow-smart-wallet-transfers true` opens direct
+sends to any contract wallet, which includes NFT AMM pools whose swaps do not
+pay creator earnings. When enforcement is already on, the transaction list holds
+only that update. The API ignores both flags with `--enabled false`.
+
 `refresh` queues a metadata refresh from the contract's `contractURI()`. Page
 content the contract does not set is kept.
 
@@ -214,10 +223,10 @@ content the contract does not set is kept.
 opensea nfts get <chain> <contract> <token-id>
 opensea nfts list-by-collection <slug> [--limit <n>] [--next <cursor>] [--traits <json>] [--has-agent-binding <true|false>] [--is-listed <true|false>] [--price-min <price>] [--price-max <price>] [--rarity-min <rank>] [--rarity-max <rank>] [--sort-by <field>] [--sort-direction <dir>] [--numeric-traits <json>]
 opensea nfts list-by-contract <chain> <contract> [--limit <n>] [--next <cursor>]
-opensea nfts list-by-account <chain> <address> [--limit <n>] [--next <cursor>] [--include-auto-hidden]
+opensea nfts list-by-account <chain> <address> [--limit <n>] [--next <cursor>] [--include-auto-hidden] [--collection <slug>]
 opensea nfts list-by-group <group> [--include-catalog] [--franchise <v>] [--grader <v>] [--grade <v>] [--subject <v>] [--year <v>] [--set <v>] [--language <v>] [--edition <v>] [--product-type <v>] [--collection-slug <slug>] [--query <text>] [--is-listed <true|false>] [--min-estimated-value-usd <usd>] [--max-estimated-value-usd <usd>] [--sort-by <field>] [--sort-direction <dir>] [--limit <n>] [--next <cursor>]
 opensea nfts group-facets <group> [--facet-type <type>] [--collection-slug <slug>] [attribute filters]
-opensea nfts refresh <chain> <contract> <token-id>
+opensea nfts refresh <chain> <contract> <token-id> [--ignore-cache]
 opensea nfts contract <chain> <address>
 ```
 
@@ -237,7 +246,7 @@ opensea nfts list-by-group trading_cards --franchise Pokemon --grader PSA --grad
 ```bash
 opensea listings all <collection> [--limit <n>] [--next <cursor>] [--maker <address>] [--include-private-listings]
 opensea listings best <collection> [--limit <n>] [--next <cursor>] [--traits <json>] [--include-private-listings]
-opensea listings best-for-nft <collection> <token-id> [--include-private-listings]
+opensea listings best-for-nft <collection> <token-id> [--include-private-listings] [--contract-address <address>]
 opensea listings actions --body <request.json> [--dry-run | --send [--yes --expect-plan <digest>] [--wallet-provider <provider>] [--rpc-url <url>] [--allow-unlimited-approval]]
 opensea listings fulfillment-actions --body <request.json> [--dry-run | --send ...]
 opensea listings sweep --collection <slug> --max-items <n> --max-price-per-item <wei> --buyer <address> --payment-chain <chain> --payment-token <address> [--recipient <address>] [--dry-run | --send ...]
@@ -251,7 +260,8 @@ opensea listings fulfillment-data --body <request.json>
 ```bash
 opensea offers all <collection> [--limit <n>] [--next <cursor>]
 opensea offers collection <collection> [--limit <n>] [--next <cursor>]
-opensea offers best-for-nft <collection> <token-id>
+opensea offers by-nft <collection> <token-id> [--limit <n>] [--next <cursor>] [--contract-address <address>]
+opensea offers best-for-nft <collection> <token-id> [--contract-address <address>]
 opensea offers traits <collection> [--type <type>] [--value <value>] [--mode <STRING|NUMERIC|MULTI>] [--float-value <n>] [--int-value <n>] [--min-value <n>] [--max-value <n>] [--traits <json>] [--limit <n>] [--next <cursor>]
 opensea offers actions --body <request.json> [--dry-run | --send ...]
 opensea offers fulfillment-actions --body <request.json> [--dry-run | --send ...]
@@ -260,6 +270,8 @@ opensea offers build --body <request.json>
 opensea offers post-criteria --body <signed-criteria-offer.json>
 opensea offers fulfillment-data --body <request.json>
 ```
+
+`--contract-address` on `listings best-for-nft`, `offers by-nft` and `offers best-for-nft` names the token's contract. Pass it for a collection that spans several contracts, where the same token ID can exist on more than one of them; without it the API can return a different contract's token.
 
 `listings post`, `offers post` and `offers post-criteria` submit an order you already signed. They do not build or sign anything: they send the JSON file as the request body and print the API response. `offers build` returns the unsigned parameters for a collection or trait offer; sign them yourself and submit the result with `offers post-criteria`.
 
@@ -299,7 +311,7 @@ opensea drops list [--type <type>] [--chains <chains>] [--limit <n>] [--next <cu
 opensea drops get <slug>
 opensea drops items <slug> [--limit <n>] [--next <cursor>]
 opensea drops eligibility <slug>
-opensea drops mint <slug> --minter <address> [--quantity <n>] [--token-id <id>] [--send] [--wallet-provider <provider>]
+opensea drops mint <slug> --minter <address> [--quantity <n>] [--token-id <id>] [--skip-balance-check] [--send] [--wallet-provider <provider>]
 opensea drops cross-chain-mint <slug> --payer <address> --minter <address> --payment-chain <chain> --payment-token <address> [--quantity <n>] [--token-id <id>]
 ```
 
@@ -311,7 +323,10 @@ token with `write:drops` from a collection editor.
 `--token-id` names the token to mint on an ERC-1155 drop, which mints one token per request, and must be omitted on an ERC-721 drop. `mint` prints a ready-to-sign transaction. With `--send`, the configured EVM
 wallet signs, sends and pays for it, and the command prints the hash, chain,
 sending wallet and minter. The wallet need not be the minter: `--minter`
-receives the tokens either way.
+receives the tokens either way. The API refuses with a 422 when the minter
+cannot cover the price and gas. `--skip-balance-check` builds the same
+transaction anyway, for a wallet you will fund before submitting; an
+underfunded transaction then fails when submitted.
 
 `cross-chain-mint` returns ordered transactions plus `receipt_request`. Submit
 the transactions in order, save `receipt_request` unchanged to a JSON file, and
@@ -419,9 +434,9 @@ opensea transactions receipt --request <receipt-request.json>
 
 ```bash
 opensea events list [--event-type <type>] [--after <timestamp>] [--before <timestamp>] [--limit <n>] [--next <cursor>]
-opensea events by-account <address> [--event-type <type>] [--collection <slug>] [--chain <chain>] [--limit <n>] [--next <cursor>]
-opensea events by-collection <slug> [--event-type <type>] [--limit <n>] [--next <cursor>]
-opensea events by-nft <chain> <contract> <token-id> [--event-type <type>] [--limit <n>] [--next <cursor>]
+opensea events by-account <address> [--event-type <type>] [--collection <slug>] [--chain <chain>] [--after <timestamp>] [--before <timestamp>] [--limit <n>] [--next <cursor>]
+opensea events by-collection <slug> [--event-type <type>] [--after <timestamp>] [--before <timestamp>] [--limit <n>] [--next <cursor>]
+opensea events by-nft <chain> <contract> <token-id> [--event-type <type>] [--after <timestamp>] [--before <timestamp>] [--limit <n>] [--next <cursor>]
 ```
 
 Event types: `sale`, `transfer`, `mint`, `listing`, `offer`, `trait_offer`, `collection_offer` ([details](events.md))
@@ -510,7 +525,7 @@ Quote options also include:
 | Option | Meaning |
 | --- | --- |
 | `--single-transaction-only` | Require a route that fits in one transaction |
-| `--transaction-format instructions\|serialized` | Choose Solana instructions (default) or unsigned base64 v0 bytes |
+| `--transaction-format instructions\|serialized\|serialized_v1` | Choose Solana instructions (default), unsigned base64 v0 bytes, or unsigned base64 v1 bytes (same-chain swaps without compute or tip overrides, for a signer that supports v1) |
 | `--compute-unit-limit <units>` | Set the Solana compute unit limit |
 | `--compute-unit-price-micro-lamports <amount>` | Set the Solana compute unit price as a decimal integer string |
 | `--jito-tip-lamports <amount>` | Set the canonical Jito tip as a decimal integer string |
@@ -552,6 +567,7 @@ from a quote shown earlier.
 
 ```bash
 opensea accounts get <address> [--include wallets]
+opensea accounts portfolio <address> [--timeframe <HOUR|DAY|WEEK|MONTH>] [--chains <chains>]
 opensea accounts nft-positions <address> [--state <OPEN|CLOSED>] [--chains <chains>] [--sort-by <field>] [--limit <n>] [--next <cursor>]
 ```
 

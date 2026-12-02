@@ -519,14 +519,31 @@ export class CollectionsAPI {
    * Build the transactions that turn creator fee enforcement on or off. Send
    * them in order from each one's `from`, the contract's onchain owner. The
    * list is empty when the contract is already in the requested state.
+   *
+   * `allowEip7702Transfers` and `allowSmartWalletTransfers` also return the
+   * Limit Break V5 policy update that lets EIP-7702 wallets, or any smart
+   * contract wallet, send the collection's NFTs directly. The API ignores
+   * them when `enabled` is false.
    */
   async buildCreatorFeeEnforcementTransactions(
     slug: string,
     enabled: boolean,
+    options?: {
+      allowEip7702Transfers?: boolean
+      allowSmartWalletTransfers?: boolean
+    },
   ): Promise<CollectionTransactionsResponse> {
     return this.client.post(
       `/api/v2/collections/${pathSegment(slug)}/creator_fee_enforcement`,
-      { enabled },
+      {
+        enabled,
+        ...(options?.allowEip7702Transfers !== undefined && {
+          allow_eip7702_transfers: options.allowEip7702Transfers,
+        }),
+        ...(options?.allowSmartWalletTransfers !== undefined && {
+          allow_smart_wallet_transfers: options.allowSmartWalletTransfers,
+        }),
+      },
     )
   }
 
@@ -697,16 +714,25 @@ export class DropsAPI {
   /**
    * Build a mint transaction. `tokenId` names the token to mint on an
    * ERC-1155 drop, which mints one token per request; omit it for an ERC-721
-   * drop, which assigns token IDs onchain.
+   * drop, which assigns token IDs onchain. `skipBalanceCheck` builds the
+   * transaction even when the minter cannot pay for it yet.
    */
   async mint(
     slug: string,
-    options: { minter: string; quantity?: number; tokenId?: string },
+    options: {
+      minter: string
+      quantity?: number
+      tokenId?: string
+      skipBalanceCheck?: boolean
+    },
   ): Promise<DropMintResponse> {
     return this.client.post(`/api/v2/drops/${pathSegment(slug)}/mint`, {
       minter: options.minter,
       quantity: options.quantity ?? 1,
       ...(options.tokenId !== undefined && { token_id: options.tokenId }),
+      ...(options.skipBalanceCheck !== undefined && {
+        skip_balance_check: options.skipBalanceCheck,
+      }),
     })
   }
 
@@ -1163,13 +1189,19 @@ class NFTsAPI {
   async listByAccount(
     chain: Chain,
     address: string,
-    options?: { limit?: number; next?: string; includeAutoHidden?: boolean },
+    options?: {
+      limit?: number
+      next?: string
+      includeAutoHidden?: boolean
+      collection?: string
+    },
   ): Promise<{ nfts: NftDetailed[]; next?: string }> {
     return this.client.get(
       `/api/v2/chain/${pathSegment(chain)}/account/${pathSegment(address)}/nfts`,
       {
         limit: options?.limit,
         next: options?.next,
+        collection: options?.collection,
         // Param keys go out verbatim, so spell the wire name here.
         include_auto_hidden: options?.includeAutoHidden,
       },
@@ -1234,9 +1266,16 @@ class NFTsAPI {
     chain: Chain,
     address: string,
     identifier: string,
+    options?: { ignoreCachedItemUrls?: boolean },
   ): Promise<void> {
+    const params: Record<string, unknown> = {}
+    if (options?.ignoreCachedItemUrls) {
+      params.ignoreCachedItemUrls = true
+    }
     await this.client.post(
       `/api/v2/chain/${pathSegment(chain)}/contract/${pathSegment(address)}/nfts/${pathSegment(identifier)}/refresh`,
+      undefined,
+      params,
     )
   }
 
@@ -1356,11 +1395,14 @@ class ListingsAPI {
   async bestForNFT(
     collectionSlug: string,
     tokenId: string,
-    options?: { includePrivateListings?: boolean },
+    options?: { includePrivateListings?: boolean; contractAddress?: string },
   ): Promise<Listing> {
     return this.client.get(
       `/api/v2/listings/collection/${pathSegment(collectionSlug)}/nfts/${pathSegment(tokenId)}/best`,
-      { include_private_listings: options?.includePrivateListings },
+      {
+        include_private_listings: options?.includePrivateListings,
+        contract_address: options?.contractAddress,
+      },
     )
   }
 
@@ -1465,17 +1507,26 @@ class OffersAPI {
   async byNFT(
     collectionSlug: string,
     tokenId: string,
-    options?: { limit?: number; next?: string },
+    options?: { limit?: number; next?: string; contractAddress?: string },
   ): Promise<{ offers: Offer[]; next?: string }> {
     return this.client.get(
       `/api/v2/offers/collection/${pathSegment(collectionSlug)}/nfts/${pathSegment(tokenId)}`,
-      { limit: options?.limit, next: options?.next },
+      {
+        limit: options?.limit,
+        next: options?.next,
+        contract_address: options?.contractAddress,
+      },
     )
   }
 
-  async bestForNFT(collectionSlug: string, tokenId: string): Promise<Offer> {
+  async bestForNFT(
+    collectionSlug: string,
+    tokenId: string,
+    options?: { contractAddress?: string },
+  ): Promise<Offer> {
     return this.client.get(
       `/api/v2/offers/collection/${pathSegment(collectionSlug)}/nfts/${pathSegment(tokenId)}/best`,
+      { contract_address: options?.contractAddress },
     )
   }
 
@@ -1599,6 +1650,8 @@ class EventsAPI {
     options?: {
       eventType?: EventType
       collection?: string
+      after?: number
+      before?: number
       limit?: number
       next?: string
       chain?: Chain
@@ -1607,6 +1660,8 @@ class EventsAPI {
     return this.client.get(`/api/v2/events/accounts/${pathSegment(address)}`, {
       event_type: options?.eventType,
       collection: options?.collection,
+      after: options?.after,
+      before: options?.before,
       limit: options?.limit,
       next: options?.next,
       chain: options?.chain,
@@ -1617,6 +1672,8 @@ class EventsAPI {
     collectionSlug: string,
     options?: {
       eventType?: EventType
+      after?: number
+      before?: number
       limit?: number
       next?: string
       traits?: TraitFilter[]
@@ -1626,6 +1683,8 @@ class EventsAPI {
       `/api/v2/events/collection/${pathSegment(collectionSlug)}`,
       {
         event_type: options?.eventType,
+        after: options?.after,
+        before: options?.before,
         limit: options?.limit,
         next: options?.next,
         traits: encodeTraits(options?.traits),
@@ -1639,6 +1698,8 @@ class EventsAPI {
     identifier: string,
     options?: {
       eventType?: EventType
+      after?: number
+      before?: number
       limit?: number
       next?: string
     },
@@ -1647,6 +1708,8 @@ class EventsAPI {
       `/api/v2/events/chain/${pathSegment(chain)}/contract/${pathSegment(address)}/nfts/${pathSegment(identifier)}`,
       {
         event_type: options?.eventType,
+        after: options?.after,
+        before: options?.before,
         limit: options?.limit,
         next: options?.next,
       },
@@ -1710,12 +1773,16 @@ class AccountsAPI {
 
   async portfolio(
     address: string,
-    options?: { timeframe?: "HOUR" | "DAY" | "WEEK" | "MONTH" },
+    options?: {
+      timeframe?: "HOUR" | "DAY" | "WEEK" | "MONTH"
+      chains?: Chain[]
+    },
   ): Promise<PortfolioStatsResponse> {
     return this.client.get(
       `/api/v2/account/${pathSegment(address)}/portfolio`,
       {
         timeframe: options?.timeframe,
+        chains: options?.chains?.join(","),
       },
     )
   }
@@ -2235,6 +2302,7 @@ export class SwapsAPI {
       slippageBps?: number
       recipient?: string
       address?: string
+      singleTransactionOnly?: boolean
     },
     // The union, not `EvmWalletAdapter`: `createWalletFromEnv()` returns `WalletAdapter`, so
     // narrowing this parameter would stop `execute(opts, createWalletFromEnv())` compiling and

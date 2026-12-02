@@ -69,6 +69,7 @@ const { nfts, next } = await client.nfts.listByContract("ethereum", "0x123...", 
 
 const { nfts, next } = await client.nfts.listByAccount("ethereum", "0x123...", {
   limit: 10,
+  collection: "mfers", // optional collection slug
 })
 
 const { nfts, next } = await client.nfts.listByGroup("trading_cards", {
@@ -83,6 +84,10 @@ const { facets } = await client.nfts.groupFacets("trading_cards", {
 })
 
 await client.nfts.refresh("ethereum", "0x123...", "1")
+// Re-fetch from source instead of using cached item URLs.
+await client.nfts.refresh("ethereum", "0x123...", "1", {
+  ignoreCachedItemUrls: true,
+})
 
 const contract = await client.nfts.getContract("ethereum", "0x123...")
 ```
@@ -95,6 +100,11 @@ const { listings, next } = await client.listings.all("mfers", { limit: 10 })
 const { listings, next } = await client.listings.best("mfers", { limit: 10 })
 
 const listing = await client.listings.bestForNFT("mfers", "3490")
+
+// In a collection that spans several contracts, name the token's contract.
+const listingOnContract = await client.listings.bestForNFT("mfers", "3490", {
+  contractAddress: "0x...",
+})
 
 // Submit an order you already signed; the body is sent unchanged.
 const posted = await client.listings.post("ethereum", "seaport", signedOrder)
@@ -114,6 +124,13 @@ const { offers, next } = await client.offers.all("mfers", { limit: 10 })
 const { offers, next } = await client.offers.collection("mfers", { limit: 10 })
 
 const offer = await client.offers.bestForNFT("mfers", "1")
+
+// Every offer on one NFT. `contractAddress` is optional here and on
+// bestForNFT, for collections that span several contracts.
+const { offers, next } = await client.offers.byNFT("mfers", "1", {
+  limit: 10,
+  contractAddress: "0x...",
+})
 
 const { offers, next } = await client.offers.traits("mfers", {
   type: "background",
@@ -138,6 +155,14 @@ const { order } = await client.orders.get("ethereum", "0x...", "0x...")
 ## Drops and cross-chain minting
 
 ```typescript
+// skipBalanceCheck builds the transaction for a minter you will fund before
+// submitting, instead of the API refusing it with a 422.
+const tx = await client.drops.mint("my-drop", {
+  minter: "0x1111111111111111111111111111111111111111",
+  quantity: 1,
+  skipBalanceCheck: true,
+})
+
 const mint = await client.drops.crossChainMint("pyro-on-ape", {
   payer: "0x1111111111111111111111111111111111111111",
   minter: "0x1111111111111111111111111111111111111111",
@@ -228,6 +253,8 @@ const { asset_events, next } = await client.events.byAccount("0x123...", {
 
 const { asset_events, next } = await client.events.byCollection("mfers", {
   eventType: "sale",
+  after: 1700000000, // Unix seconds; byAccount and byNFT take these too
+  before: 1700100000,
   limit: 10,
 })
 
@@ -246,6 +273,11 @@ with `chain`, or `byNFT`.
 
 ```typescript
 const account = await client.accounts.get("0x123...")
+
+const portfolio = await client.accounts.portfolio("0x123...", {
+  timeframe: "WEEK",
+  chains: ["ethereum", "base"], // optional; all supported chains by default
+})
 ```
 
 NFT positions require `authToken` with the API key in `OpenSeaCLI` configuration.
@@ -417,6 +449,10 @@ const { quote, transactions } = await client.swaps.quote({
   recipient: "0x...",
 })
 ```
+
+`swaps.execute(options, wallet)` quotes and sends in one call. Its options take
+`singleTransactionOnly: true` to refuse a route that needs more than one
+transaction, as `quote` does.
 
 ## Error handling
 

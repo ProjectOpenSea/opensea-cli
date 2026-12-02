@@ -143,15 +143,24 @@ export function accountsCommand(
     .description("Get portfolio stats (net worth, P&L) for an account")
     .argument("<address>", "Wallet address")
     .option("--timeframe <window>", "P&L window (HOUR, DAY, WEEK, MONTH)")
-    .action(async (address: string, options: { timeframe?: string }) => {
-      const client = getClient()
-      await outputGet(
-        client,
-        getFormat(),
-        `/api/v2/account/${pathSegment(address)}/portfolio`,
-        { timeframe: options.timeframe },
-      )
-    })
+    .option(
+      "--chains <chains>",
+      "Comma-separated chains to restrict the portfolio to (default: all supported chains)",
+    )
+    .action(
+      async (
+        address: string,
+        options: { timeframe?: string; chains?: string },
+      ) => {
+        const client = getClient()
+        await outputGet(
+          client,
+          getFormat(),
+          `/api/v2/account/${pathSegment(address)}/portfolio`,
+          { timeframe: options.timeframe, chains: options.chains },
+        )
+      },
+    )
 
   cmd
     .command("portfolio-history")

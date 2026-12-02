@@ -76,6 +76,44 @@ describe("offersCommand", () => {
 
     expect(ctx.mockClient.get).toHaveBeenCalledWith(
       "/api/v2/offers/collection/cool-cats/nfts/123/best",
+      { contract_address: undefined },
+    )
+  })
+
+  it("per-NFT offer reads pass --contract-address", async () => {
+    ctx.mockClient.get.mockResolvedValue({ offers: [] })
+    const cmd = offersCommand(ctx.getClient, ctx.getFormat)
+
+    await cmd.parseAsync(
+      ["by-nft", "cool-cats", "123", "--contract-address", "0xc0ffee"],
+      { from: "user" },
+    )
+    await cmd.parseAsync(
+      ["best-for-nft", "cool-cats", "123", "--contract-address", "0xc0ffee"],
+      { from: "user" },
+    )
+
+    expect(ctx.mockClient.get).toHaveBeenNthCalledWith(
+      1,
+      "/api/v2/offers/collection/cool-cats/nfts/123",
+      { limit: 20, next: undefined, contract_address: "0xc0ffee" },
+    )
+    expect(ctx.mockClient.get).toHaveBeenNthCalledWith(
+      2,
+      "/api/v2/offers/collection/cool-cats/nfts/123/best",
+      { contract_address: "0xc0ffee" },
+    )
+  })
+
+  it("by-nft leaves contract_address unset without the flag", async () => {
+    ctx.mockClient.get.mockResolvedValue({ offers: [] })
+    const cmd = offersCommand(ctx.getClient, ctx.getFormat)
+
+    await cmd.parseAsync(["by-nft", "cool-cats", "123"], { from: "user" })
+
+    expect(ctx.mockClient.get).toHaveBeenCalledWith(
+      "/api/v2/offers/collection/cool-cats/nfts/123",
+      { limit: 20, next: undefined, contract_address: undefined },
     )
   })
 

@@ -586,6 +586,69 @@ describe("collectionsCommand", () => {
       )
     })
 
+    it("sends the transfer policy flags as body fields", async () => {
+      ctx.mockClient.post.mockResolvedValue({ transactions: [] })
+
+      const cmd = collectionsCommand(ctx.getClient, ctx.getFormat)
+      await cmd.parseAsync(
+        [
+          "set-creator-fee-enforcement",
+          "cool-cats",
+          "--enabled",
+          "true",
+          "--allow-eip7702-transfers",
+          "true",
+          "--allow-smart-wallet-transfers",
+          "false",
+        ],
+        { from: "user" },
+      )
+
+      expect(ctx.mockClient.post.mock.calls[0]).toEqual([
+        "/api/v2/collections/cool-cats/creator_fee_enforcement",
+        {
+          enabled: true,
+          allow_eip7702_transfers: true,
+          allow_smart_wallet_transfers: false,
+        },
+      ])
+    })
+
+    it("leaves the transfer policy fields out without the flags", async () => {
+      ctx.mockClient.post.mockResolvedValue({ transactions: [] })
+
+      const cmd = collectionsCommand(ctx.getClient, ctx.getFormat)
+      await cmd.parseAsync(
+        ["set-creator-fee-enforcement", "cool-cats", "--enabled", "true"],
+        { from: "user" },
+      )
+
+      expect(ctx.mockClient.post.mock.calls[0]).toEqual([
+        "/api/v2/collections/cool-cats/creator_fee_enforcement",
+        { enabled: true },
+      ])
+    })
+
+    it("rejects a transfer policy flag that is not true or false", async () => {
+      const cmd = collectionsCommand(ctx.getClient, ctx.getFormat)
+      await expect(
+        cmd.parseAsync(
+          [
+            "set-creator-fee-enforcement",
+            "cool-cats",
+            "--enabled",
+            "true",
+            "--allow-smart-wallet-transfers",
+            "yes",
+          ],
+          { from: "user" },
+        ),
+      ).rejects.toThrow(
+        "--allow-smart-wallet-transfers must be 'true' or 'false'",
+      )
+      expect(ctx.mockClient.post).not.toHaveBeenCalled()
+    })
+
     it("--send signs every transaction in order from the owner", async () => {
       vi.spyOn(console, "error").mockImplementation(() => {})
       const second = { ...enforcementTx, data: "0x0badf00d" }

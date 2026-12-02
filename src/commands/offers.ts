@@ -88,12 +88,16 @@ export function offersCommand(
       .command("by-nft")
       .description("Get all offers for a specific NFT")
       .argument("<collection>", "Collection slug")
-      .argument("<token-id>", "Token ID"),
+      .argument("<token-id>", "Token ID")
+      .option(
+        "--contract-address <address>",
+        "Token contract, for collections that span several contracts",
+      ),
   ).action(
     async (
       collection: string,
       tokenId: string,
-      options: { limit: string; next?: string },
+      options: { limit: string; next?: string; contractAddress?: string },
     ) => {
       const client = getClient()
       await outputGet(
@@ -103,6 +107,7 @@ export function offersCommand(
         {
           limit: parseIntOption(options.limit, "--limit"),
           next: options.next,
+          contract_address: options.contractAddress,
         },
       )
     },
@@ -133,14 +138,25 @@ export function offersCommand(
     .description("Get best offer for a specific NFT")
     .argument("<collection>", "Collection slug")
     .argument("<token-id>", "Token ID")
-    .action(async (collection: string, tokenId: string) => {
-      const client = getClient()
-      await outputGet(
-        client,
-        getFormat(),
-        `/api/v2/offers/collection/${pathSegment(collection)}/nfts/${pathSegment(tokenId)}/best`,
-      )
-    })
+    .option(
+      "--contract-address <address>",
+      "Token contract, for collections that span several contracts",
+    )
+    .action(
+      async (
+        collection: string,
+        tokenId: string,
+        options: { contractAddress?: string },
+      ) => {
+        const client = getClient()
+        await outputGet(
+          client,
+          getFormat(),
+          `/api/v2/offers/collection/${pathSegment(collection)}/nfts/${pathSegment(tokenId)}/best`,
+          { contract_address: options.contractAddress },
+        )
+      },
+    )
 
   addPaginationOptions(
     cmd

@@ -230,6 +230,39 @@ describe("nftsCommand", () => {
 
     expect(ctx.mockClient.post).toHaveBeenCalledWith(
       "/api/v2/chain/ethereum/contract/0xabc/nfts/1/refresh",
+      undefined,
+      {},
+    )
+  })
+
+  it("refresh --ignore-cache sends ignoreCachedItemUrls=true", async () => {
+    ctx.mockClient.post.mockResolvedValue(undefined)
+
+    const cmd = nftsCommand(ctx.getClient, ctx.getFormat)
+    await cmd.parseAsync(
+      ["refresh", "ethereum", "0xabc", "1", "--ignore-cache"],
+      { from: "user" },
+    )
+
+    expect(ctx.mockClient.post).toHaveBeenCalledWith(
+      "/api/v2/chain/ethereum/contract/0xabc/nfts/1/refresh",
+      undefined,
+      { ignoreCachedItemUrls: true },
+    )
+  })
+
+  it("list-by-account --collection sends the collection filter", async () => {
+    ctx.mockClient.get.mockResolvedValue({ nfts: [] })
+
+    const cmd = nftsCommand(ctx.getClient, ctx.getFormat)
+    await cmd.parseAsync(
+      ["list-by-account", "ethereum", "0xabc", "--collection", "cool-cats"],
+      { from: "user" },
+    )
+
+    expect(ctx.mockClient.get).toHaveBeenCalledWith(
+      "/api/v2/chain/ethereum/account/0xabc/nfts",
+      expect.objectContaining({ collection: "cool-cats" }),
     )
   })
 

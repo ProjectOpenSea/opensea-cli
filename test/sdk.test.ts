@@ -535,6 +535,20 @@ describe("OpenSeaCLI", () => {
       await sdk.nfts.refresh("ethereum", "0xabc", "1")
       expect(mockPost).toHaveBeenCalledWith(
         "/api/v2/chain/ethereum/contract/0xabc/nfts/1/refresh",
+        undefined,
+        {},
+      )
+    })
+
+    it("refresh sends ignoreCachedItemUrls when asked", async () => {
+      mockPost.mockResolvedValue(undefined)
+      await sdk.nfts.refresh("ethereum", "0xabc", "1", {
+        ignoreCachedItemUrls: true,
+      })
+      expect(mockPost).toHaveBeenCalledWith(
+        "/api/v2/chain/ethereum/contract/0xabc/nfts/1/refresh",
+        undefined,
+        { ignoreCachedItemUrls: true },
       )
     })
 
@@ -592,7 +606,18 @@ describe("OpenSeaCLI", () => {
       })
       expect(mockGet).toHaveBeenCalledWith(
         "/api/v2/listings/collection/slug/nfts/123/best",
-        { include_private_listings: true },
+        { include_private_listings: true, contract_address: undefined },
+      )
+    })
+
+    it("bestForNFT sends contractAddress as contract_address", async () => {
+      mockGet.mockResolvedValue({})
+      await sdk.listings.bestForNFT("slug", "123", {
+        contractAddress: "0xc0ffee",
+      })
+      expect(mockGet).toHaveBeenCalledWith(
+        "/api/v2/listings/collection/slug/nfts/123/best",
+        { include_private_listings: undefined, contract_address: "0xc0ffee" },
       )
     })
 
@@ -679,6 +704,28 @@ describe("OpenSeaCLI", () => {
       await sdk.offers.bestForNFT("slug", "123")
       expect(mockGet).toHaveBeenCalledWith(
         "/api/v2/offers/collection/slug/nfts/123/best",
+        { contract_address: undefined },
+      )
+    })
+
+    it("byNFT and bestForNFT send contractAddress as contract_address", async () => {
+      mockGet.mockResolvedValue({ offers: [] })
+      await sdk.offers.byNFT("slug", "123", {
+        limit: 5,
+        contractAddress: "0xc0ffee",
+      })
+      await sdk.offers.bestForNFT("slug", "123", {
+        contractAddress: "0xc0ffee",
+      })
+      expect(mockGet).toHaveBeenNthCalledWith(
+        1,
+        "/api/v2/offers/collection/slug/nfts/123",
+        { limit: 5, next: undefined, contract_address: "0xc0ffee" },
+      )
+      expect(mockGet).toHaveBeenNthCalledWith(
+        2,
+        "/api/v2/offers/collection/slug/nfts/123/best",
+        { contract_address: "0xc0ffee" },
       )
     })
 

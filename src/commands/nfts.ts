@@ -210,6 +210,7 @@ export function nftsCommand(
       "--include-auto-hidden",
       "Also return NFTs hidden automatically because a third party minted or sent them to this account. NFTs the holder hid themselves stay hidden, and NFTs removed for policy violations are not returned.",
     )
+    .option("--collection <slug>", "Only return NFTs in this collection")
     .action(
       async (
         chain: string,
@@ -218,6 +219,7 @@ export function nftsCommand(
           limit: string
           next?: string
           includeAutoHidden?: boolean
+          collection?: string
         },
       ) => {
         const client = getClient()
@@ -228,6 +230,7 @@ export function nftsCommand(
           {
             limit: parseIntOption(options.limit, "--limit"),
             next: options.next,
+            collection: options.collection,
             // The CLI client sends param keys verbatim, so this is the wire
             // name. Undefined when the flag is absent, and dropped there.
             include_auto_hidden: options.includeAutoHidden,
@@ -369,18 +372,35 @@ export function nftsCommand(
     .argument("<chain>", "Chain")
     .argument("<contract>", "Contract address")
     .argument("<token-id>", "Token ID")
-    .action(async (chain: string, contract: string, tokenId: string) => {
-      const client = getClient()
-      await client.post(
-        `/api/v2/chain/${pathSegment(chain)}/contract/${pathSegment(contract)}/nfts/${pathSegment(tokenId)}/refresh`,
-      )
-      console.log(
-        formatOutput(
-          { status: "ok", message: "Metadata refresh requested" },
-          getFormat(),
-        ),
-      )
-    })
+    .option(
+      "--ignore-cache",
+      "Ignore cached item URLs and re-fetch from source",
+    )
+    .action(
+      async (
+        chain: string,
+        contract: string,
+        tokenId: string,
+        options: { ignoreCache?: boolean },
+      ) => {
+        const client = getClient()
+        const params: Record<string, unknown> = {}
+        if (options.ignoreCache) {
+          params.ignoreCachedItemUrls = true
+        }
+        await client.post(
+          `/api/v2/chain/${pathSegment(chain)}/contract/${pathSegment(contract)}/nfts/${pathSegment(tokenId)}/refresh`,
+          undefined,
+          params,
+        )
+        console.log(
+          formatOutput(
+            { status: "ok", message: "Metadata refresh requested" },
+            getFormat(),
+          ),
+        )
+      },
+    )
 
   cmd
     .command("contract")

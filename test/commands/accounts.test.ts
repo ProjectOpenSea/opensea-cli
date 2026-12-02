@@ -219,6 +219,20 @@ describe("accountsCommand", () => {
       body,
     )
   })
+
+  it("portfolio --chains restricts the portfolio to those chains", async () => {
+    ctx.mockClient.get.mockResolvedValue({})
+
+    const cmd = accountsCommand(ctx.getClient, ctx.getFormat)
+    await cmd.parseAsync(["portfolio", "0xabc", "--chains", "ethereum,base"], {
+      from: "user",
+    })
+
+    expect(ctx.mockClient.get).toHaveBeenCalledWith(
+      "/api/v2/account/0xabc/portfolio",
+      expect.objectContaining({ chains: "ethereum,base" }),
+    )
+  })
 })
 
 describe("accountsCommand path arguments", () => {

@@ -11,6 +11,24 @@ import {
   pathSegment,
 } from "../parse.js"
 
+function addTimeRangeOptions(cmd: Command): Command {
+  return cmd
+    .option("--after <timestamp>", "Filter events after this Unix timestamp")
+    .option("--before <timestamp>", "Filter events before this Unix timestamp")
+}
+
+function timeRangeParams(options: { after?: string; before?: string }): {
+  after?: number
+  before?: number
+} {
+  return {
+    after: options.after ? parseIntOption(options.after, "--after") : undefined,
+    before: options.before
+      ? parseIntOption(options.before, "--before")
+      : undefined,
+  }
+}
+
 export function eventsCommand(
   getClient: () => OpenSeaClient,
   getFormat: () => OutputFormat,
@@ -18,18 +36,15 @@ export function eventsCommand(
   const cmd = new Command("events").description("Query marketplace events")
 
   addPaginationOptions(
-    cmd
-      .command("list")
-      .description("List events")
-      .option(
-        "--event-type <type>",
-        "Event type (sale, transfer, mint, listing, offer, trait_offer, collection_offer)",
-      )
-      .option("--after <timestamp>", "Filter events after this Unix timestamp")
-      .option(
-        "--before <timestamp>",
-        "Filter events before this Unix timestamp",
-      )
+    addTimeRangeOptions(
+      cmd
+        .command("list")
+        .description("List events")
+        .option(
+          "--event-type <type>",
+          "Event type (sale, transfer, mint, listing, offer, trait_offer, collection_offer)",
+        ),
+    )
       // GET /api/v2/events has no chain filter. The option stays declared,
       // hidden, so a --chain in either position reaches this action and is
       // refused rather than silently returning events from every chain.
@@ -55,12 +70,7 @@ export function eventsCommand(
       const client = getClient()
       await outputGet(client, getFormat(), "/api/v2/events", {
         event_type: options.eventType,
-        after: options.after
-          ? parseIntOption(options.after, "--after")
-          : undefined,
-        before: options.before
-          ? parseIntOption(options.before, "--before")
-          : undefined,
+        ...timeRangeParams(options),
         limit: parseIntOption(options.limit, "--limit"),
         next: options.next,
       })
@@ -69,12 +79,17 @@ export function eventsCommand(
 
   addPaginationOptions(
     addChainOption(
-      cmd
-        .command("by-account")
-        .description("Get events for an account")
-        .argument("<address>", "Account address")
-        .option("--event-type <type>", "Event type")
-        .option("--collection <slug>", "Only show events for this collection"),
+      addTimeRangeOptions(
+        cmd
+          .command("by-account")
+          .description("Get events for an account")
+          .argument("<address>", "Account address")
+          .option("--event-type <type>", "Event type")
+          .option(
+            "--collection <slug>",
+            "Only show events for this collection",
+          ),
+      ),
     ),
   ).action(
     async (
@@ -83,6 +98,8 @@ export function eventsCommand(
         eventType?: string
         collection?: string
         chain?: string
+        after?: string
+        before?: string
         limit: string
         next?: string
       },
@@ -96,6 +113,7 @@ export function eventsCommand(
           event_type: options.eventType,
           collection: options.collection,
           chain: options.chain,
+          ...timeRangeParams(options),
           limit: parseIntOption(options.limit, "--limit"),
           next: options.next,
         },
@@ -105,17 +123,21 @@ export function eventsCommand(
 
   addTraitsOption(
     addPaginationOptions(
-      cmd
-        .command("by-collection")
-        .description("Get events for a collection")
-        .argument("<slug>", "Collection slug")
-        .option("--event-type <type>", "Event type"),
+      addTimeRangeOptions(
+        cmd
+          .command("by-collection")
+          .description("Get events for a collection")
+          .argument("<slug>", "Collection slug")
+          .option("--event-type <type>", "Event type"),
+      ),
     ),
   ).action(
     async (
       slug: string,
       options: {
         eventType?: string
+        after?: string
+        before?: string
         limit: string
         next?: string
         traits?: string
@@ -128,6 +150,7 @@ export function eventsCommand(
         `/api/v2/events/collection/${pathSegment(slug)}`,
         {
           event_type: options.eventType,
+          ...timeRangeParams(options),
           limit: parseIntOption(options.limit, "--limit"),
           next: options.next,
           traits: options.traits
@@ -139,13 +162,15 @@ export function eventsCommand(
   )
 
   addPaginationOptions(
-    cmd
-      .command("by-nft")
-      .description("Get events for a specific NFT")
-      .argument("<chain>", "Chain")
-      .argument("<contract>", "Contract address")
-      .argument("<token-id>", "Token ID")
-      .option("--event-type <type>", "Event type"),
+    addTimeRangeOptions(
+      cmd
+        .command("by-nft")
+        .description("Get events for a specific NFT")
+        .argument("<chain>", "Chain")
+        .argument("<contract>", "Contract address")
+        .argument("<token-id>", "Token ID")
+        .option("--event-type <type>", "Event type"),
+    ),
   ).action(
     async (
       chain: string,
@@ -153,6 +178,8 @@ export function eventsCommand(
       tokenId: string,
       options: {
         eventType?: string
+        after?: string
+        before?: string
         limit: string
         next?: string
       },
@@ -164,6 +191,7 @@ export function eventsCommand(
         `/api/v2/events/chain/${pathSegment(chain)}/contract/${pathSegment(contract)}/nfts/${pathSegment(tokenId)}`,
         {
           event_type: options.eventType,
+          ...timeRangeParams(options),
           limit: parseIntOption(options.limit, "--limit"),
           next: options.next,
         },

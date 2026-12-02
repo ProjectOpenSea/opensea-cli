@@ -76,7 +76,7 @@ export function swapsCommand(
       new Option(
         "--transaction-format <format>",
         "Solana transaction output format",
-      ).choices(["instructions", "serialized"]),
+      ).choices(["instructions", "serialized", "serialized_v1"]),
     )
     .option(
       "--compute-unit-limit <units>",

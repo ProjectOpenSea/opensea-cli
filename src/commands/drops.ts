@@ -363,6 +363,10 @@ export function dropsCommand(
       "Token ID to mint (decimal). Required for an ERC-1155 drop, which mints one token per request; omit it for an ERC-721 drop",
     )
     .option(
+      "--skip-balance-check",
+      "Build the transaction even when the minter cannot yet pay for it, for a wallet you will fund before submitting",
+    )
+    .option(
       "--send",
       "Sign and send the transaction with the configured EVM wallet, which pays; --minter receives the tokens",
     )
@@ -377,6 +381,7 @@ export function dropsCommand(
           minter: string
           quantity: string
           tokenId?: string
+          skipBalanceCheck?: boolean
           send?: boolean
           walletProvider?: string
         },
@@ -393,6 +398,7 @@ export function dropsCommand(
             minter: options.minter,
             quantity,
             tokenId,
+            skipBalanceCheck: options.skipBalanceCheck,
           })
           console.log(formatOutput(tx, format))
           return
@@ -409,6 +415,7 @@ export function dropsCommand(
           minter: options.minter,
           quantity,
           tokenId,
+          skipBalanceCheck: options.skipBalanceCheck,
         })
         const result = await drops.sendMintTransaction(tx, wallet, {
           onSending: sending =>

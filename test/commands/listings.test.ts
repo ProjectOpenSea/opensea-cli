@@ -76,7 +76,22 @@ describe("listingsCommand", () => {
 
     expect(ctx.mockClient.get).toHaveBeenCalledWith(
       "/api/v2/listings/collection/cool-cats/nfts/123/best",
-      { include_private_listings: undefined },
+      { include_private_listings: undefined, contract_address: undefined },
+    )
+  })
+
+  it("best-for-nft passes --contract-address", async () => {
+    ctx.mockClient.get.mockResolvedValue({})
+    const cmd = listingsCommand(ctx.getClient, ctx.getFormat)
+
+    await cmd.parseAsync(
+      ["best-for-nft", "cool-cats", "123", "--contract-address", "0xc0ffee"],
+      { from: "user" },
+    )
+
+    expect(ctx.mockClient.get).toHaveBeenCalledWith(
+      "/api/v2/listings/collection/cool-cats/nfts/123/best",
+      { include_private_listings: undefined, contract_address: "0xc0ffee" },
     )
   })
 

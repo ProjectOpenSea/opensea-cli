@@ -155,6 +155,43 @@ describe("eventsCommand", () => {
       expect.objectContaining({ event_type: "sale" }),
     )
   })
+
+  it.each<[string, string[], string]>([
+    ["by-account", ["by-account", "0xabc"], "/api/v2/events/accounts/0xabc"],
+    [
+      "by-collection",
+      ["by-collection", "cool-cats"],
+      "/api/v2/events/collection/cool-cats",
+    ],
+    [
+      "by-nft",
+      ["by-nft", "ethereum", "0xabc", "1"],
+      "/api/v2/events/chain/ethereum/contract/0xabc/nfts/1",
+    ],
+  ])("%s passes --after and --before as integers", async (_name, argv, path) => {
+    ctx.mockClient.get.mockResolvedValue({ asset_events: [] })
+
+    const cmd = eventsCommand(ctx.getClient, ctx.getFormat)
+    await cmd.parseAsync(
+      [...argv, "--after", "1700000000", "--before", "1700086400"],
+      { from: "user" },
+    )
+
+    expect(ctx.mockClient.get).toHaveBeenCalledWith(
+      path,
+      expect.objectContaining({ after: 1700000000, before: 1700086400 }),
+    )
+  })
+
+  it("by-account rejects a non-integer --after before requesting", async () => {
+    const cmd = eventsCommand(ctx.getClient, ctx.getFormat)
+    await expect(
+      cmd.parseAsync(["by-account", "0xabc", "--after", "yesterday"], {
+        from: "user",
+      }),
+    ).rejects.toThrow("--after")
+    expect(ctx.mockClient.get).not.toHaveBeenCalled()
+  })
 })
 
 describe("eventsCommand path arguments", () => {

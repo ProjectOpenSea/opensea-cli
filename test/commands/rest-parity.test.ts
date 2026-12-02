@@ -134,4 +134,86 @@ describe("existing REST discovery options", () => {
     for (const call of fetch.mock.calls.slice(5))
       expect(new URL(String(call[0])).search).toBe("")
   })
+
+  it("per-NFT order reads put contract_address on the wire only when set", async () => {
+    const fetch = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async () => new Response("{}", { status: 200 }))
+    const api = new OpenSeaCLI({ apiKey: "test" })
+    const contractAddress = "0x0000000000000000000000000000000000000abc"
+    await api.offers.byNFT("cards", "7", { contractAddress })
+    await api.offers.bestForNFT("cards", "7", { contractAddress })
+    await api.listings.bestForNFT("cards", "7", { contractAddress })
+    await api.offers.byNFT("cards", "7")
+    await api.offers.bestForNFT("cards", "7")
+    await api.listings.bestForNFT("cards", "7")
+    const params = fetch.mock.calls.map(c => new URL(String(c[0])).searchParams)
+    for (const sent of params.slice(0, 3))
+      expect(sent.get("contract_address")).toBe(contractAddress)
+    for (const sent of params.slice(3))
+      expect(sent.has("contract_address")).toBe(false)
+  })
+
+  it("programmatic client sends the remaining parity params only when set", async () => {
+    const fetch = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async () => new Response("{}", { status: 200 }))
+    const api = new OpenSeaCLI({ apiKey: "test" })
+    const window = { after: 1700000000, before: 1700086400 }
+    await api.events.byAccount("0xabc", window)
+    await api.events.byCollection("cards", window)
+    await api.events.byNFT("ethereum", "0xc", "1", window)
+    await api.accounts.portfolio("0xabc", { chains: ["ethereum", "base"] })
+    await api.nfts.listByAccount("ethereum", "0xabc", { collection: "cards" })
+    await api.nfts.refresh("ethereum", "0xc", "1", {
+      ignoreCachedItemUrls: true,
+    })
+    await api.drops.mint("drop", { minter: "0xm", skipBalanceCheck: true })
+    await api.collections.buildCreatorFeeEnforcementTransactions(
+      "cards",
+      true,
+      { allowEip7702Transfers: true, allowSmartWalletTransfers: false },
+    )
+    const sent = fetch.mock.calls.map(c => ({
+      query: Object.fromEntries(new URL(String(c[0])).searchParams),
+      body: c[1]?.body ? JSON.parse(String(c[1].body)) : undefined,
+    }))
+    expect(sent.map(s => s.query)).toEqual([
+      { after: "1700000000", before: "1700086400" },
+      { after: "1700000000", before: "1700086400" },
+      { after: "1700000000", before: "1700086400" },
+      { chains: "ethereum,base" },
+      { collection: "cards" },
+      { ignoreCachedItemUrls: "true" },
+      {},
+      {},
+    ])
+    expect(sent[6].body).toEqual({
+      minter: "0xm",
+      quantity: 1,
+      skip_balance_check: true,
+    })
+    expect(sent[7].body).toEqual({
+      enabled: true,
+      allow_eip7702_transfers: true,
+      allow_smart_wallet_transfers: false,
+    })
+
+    fetch.mockClear()
+    await api.events.byAccount("0xabc")
+    await api.events.byCollection("cards")
+    await api.events.byNFT("ethereum", "0xc", "1")
+    await api.accounts.portfolio("0xabc")
+    await api.nfts.listByAccount("ethereum", "0xabc")
+    await api.nfts.refresh("ethereum", "0xc", "1")
+    await api.drops.mint("drop", { minter: "0xm" })
+    await api.collections.buildCreatorFeeEnforcementTransactions("cards", true)
+    for (const call of fetch.mock.calls)
+      expect(new URL(String(call[0])).search).toBe("")
+    const bodies = fetch.mock.calls.map(c =>
+      c[1]?.body ? JSON.parse(String(c[1].body)) : undefined,
+    )
+    expect(bodies[6]).toEqual({ minter: "0xm", quantity: 1 })
+    expect(bodies[7]).toEqual({ enabled: true })
+  })
 })

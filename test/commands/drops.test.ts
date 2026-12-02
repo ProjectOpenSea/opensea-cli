@@ -215,6 +215,26 @@ describe("dropsCommand", () => {
     )
   })
 
+  it("mint --skip-balance-check posts skip_balance_check", async () => {
+    ctx.mockClient.post.mockResolvedValue({
+      to: "0x123",
+      data: "0x",
+      value: "0",
+      chain: "base",
+    })
+
+    const cmd = dropsCommand(ctx.getClient, ctx.getFormat)
+    await cmd.parseAsync(
+      ["mint", "cool-cats", "--minter", "0xm", "--skip-balance-check"],
+      { from: "user" },
+    )
+
+    expect(ctx.mockClient.post.mock.calls[0]).toEqual([
+      "/api/v2/drops/cool-cats/mint",
+      { minter: "0xm", quantity: 1, skip_balance_check: true },
+    ])
+  })
+
   it("mint --token-id posts token_id for an ERC-1155 drop", async () => {
     ctx.mockClient.post.mockResolvedValue({
       to: "0x123",

@@ -229,18 +229,25 @@ export function listingsCommand(
       "--include-private-listings",
       "Include private listings (excluded by default)",
     )
+    .option(
+      "--contract-address <address>",
+      "Token contract, for collections that span several contracts",
+    )
     .action(
       async (
         collection: string,
         tokenId: string,
-        options: { includePrivateListings?: boolean },
+        options: { includePrivateListings?: boolean; contractAddress?: string },
       ) => {
         const client = getClient()
         await outputGet(
           client,
           getFormat(),
           `/api/v2/listings/collection/${pathSegment(collection)}/nfts/${pathSegment(tokenId)}/best`,
-          { include_private_listings: options.includePrivateListings },
+          {
+            include_private_listings: options.includePrivateListings,
+            contract_address: options.contractAddress,
+          },
         )
       },
     )

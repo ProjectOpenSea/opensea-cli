@@ -92,6 +92,32 @@ describe("SwapsAPI.execute", () => {
     })
   })
 
+  it("requests a single-transaction route when singleTransactionOnly is set", async () => {
+    const wallet = createMockWallet()
+    mockGet.mockResolvedValue({
+      transactions: [
+        { to: "0xRouter", data: "0xcalldata", value: "0", chain: "ethereum" },
+      ],
+    })
+
+    await sdk.swaps.execute(
+      {
+        fromChain: "ethereum",
+        fromAddress: "0xTokenA",
+        toChain: "ethereum",
+        toAddress: "0xTokenB",
+        quantity: "1000000",
+        singleTransactionOnly: true,
+      },
+      wallet,
+    )
+
+    expect(mockGet).toHaveBeenCalledWith(
+      "/api/v2/swap/quote",
+      expect.objectContaining({ single_transaction_only: true }),
+    )
+  })
+
   it("executes multi-transaction quotes in order", async () => {
     const wallet = createMockWallet()
     wallet.sendTransaction

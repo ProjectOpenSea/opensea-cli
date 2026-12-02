@@ -699,6 +699,14 @@ export function collectionsCommand(
       "true to enforce creator fees, false to stop",
     )
     .option(
+      "--allow-eip7702-transfers <boolean>",
+      "true to also let EIP-7702 wallets send the NFTs directly (Limit Break V5 validator only; ignored with --enabled false)",
+    )
+    .option(
+      "--allow-smart-wallet-transfers <boolean>",
+      "true to also let any smart contract wallet send the NFTs directly, including NFT AMM pools whose swaps skip creator earnings (Limit Break V5 validator only; ignored with --enabled false)",
+    )
+    .option(
       "--send",
       "Sign and send the transactions in order with the configured EVM wallet",
     )
@@ -709,9 +717,31 @@ export function collectionsCommand(
     .action(
       async (
         slug: string,
-        options: { enabled: string; send?: boolean; walletProvider?: string },
+        options: {
+          enabled: string
+          allowEip7702Transfers?: string
+          allowSmartWalletTransfers?: string
+          send?: boolean
+          walletProvider?: string
+        },
       ) => {
         const enabled = parseBooleanOption(options.enabled, "--enabled")
+        const transferPolicy = {
+          allowEip7702Transfers:
+            options.allowEip7702Transfers === undefined
+              ? undefined
+              : parseBooleanOption(
+                  options.allowEip7702Transfers,
+                  "--allow-eip7702-transfers",
+                ),
+          allowSmartWalletTransfers:
+            options.allowSmartWalletTransfers === undefined
+              ? undefined
+              : parseBooleanOption(
+                  options.allowSmartWalletTransfers,
+                  "--allow-smart-wallet-transfers",
+                ),
+        }
         const collections = new CollectionsAPI(getClient())
         const format = getFormat()
         if (!options.send) {
@@ -719,6 +749,7 @@ export function collectionsCommand(
             await collections.buildCreatorFeeEnforcementTransactions(
               slug,
               enabled,
+              transferPolicy,
             )
           console.log(formatOutput(result, format))
           return
@@ -728,6 +759,7 @@ export function collectionsCommand(
           await collections.buildCreatorFeeEnforcementTransactions(
             slug,
             enabled,
+            transferPolicy,
           )
         if (transactions.length === 0) {
           console.error(
