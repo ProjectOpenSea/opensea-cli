@@ -32,8 +32,6 @@ import {
 
 const SLIPPAGE_BPS_HELP =
   "Slippage tolerance in basis points (0 to 5000, 50 = 0.5%; default: 1)"
-const SLIPPAGE_HELP =
-  "Deprecated: use --slippage-bps. Slippage in percentage points (0 to 0.5, 0.15 = 0.15%)"
 
 export function swapsCommand(
   getClient: () => OpenSeaClient,
@@ -66,7 +64,6 @@ export function swapsCommand(
     .option("--slippage-bps <bps>", SLIPPAGE_BPS_HELP, value =>
       parseIntOption(value, "--slippage-bps"),
     )
-    .option("--slippage <slippage>", SLIPPAGE_HELP)
     .option(
       "--recipient <recipient>",
       "Recipient address (defaults to sender address)",
@@ -108,8 +105,7 @@ export function swapsCommand(
     )
     .action(
       async (
-        options: Omit<SwapQuoteOptions, "slippage"> & {
-          slippage?: string
+        options: SwapQuoteOptions & {
           out?: string
         },
       ) => {
@@ -120,12 +116,9 @@ export function swapsCommand(
           options.fromAddress,
           options.quantity,
         )
-        const slippage = options.slippage
-          ? parseFloatOption(options.slippage, "--slippage")
-          : undefined
         if (options.out) {
           const saved = await new SwapsAPI(client).quoteForExecution(
-            { ...options, quantity, slippage },
+            { ...options, quantity },
             { macKey: loadOrCreateQuoteKey() },
           )
           writeFileSync(options.out, `${JSON.stringify(saved, null, 2)}\n`)
@@ -137,7 +130,7 @@ export function swapsCommand(
           client,
           getFormat(),
           "/api/v2/swap/quote",
-          swapQuoteParams({ ...options, quantity, slippage }),
+          swapQuoteParams({ ...options, quantity }),
         )
       },
     )
@@ -172,7 +165,6 @@ export function swapsCommand(
     .option("--slippage-bps <bps>", SLIPPAGE_BPS_HELP, value =>
       parseIntOption(value, "--slippage-bps"),
     )
-    .option("--slippage <slippage>", SLIPPAGE_HELP)
     .option(
       "--recipient <recipient>",
       "Recipient address (defaults to wallet address)",
@@ -255,16 +247,11 @@ export function swapsCommand(
         quoteOptions.fromAddress,
         quoteOptions.quantity,
       )
-      const slippage = options.slippage
-        ? parseFloatOption(options.slippage, "--slippage")
-        : undefined
-
       if (options.dryRun) {
         const quote = await swaps.quote({
           ...quoteOptions,
           quantity,
           address,
-          slippage,
         })
         console.log(formatOutput(quote, format))
         return
@@ -275,7 +262,6 @@ export function swapsCommand(
           ...quoteOptions,
           quantity,
           address,
-          slippage,
         },
         wallet,
         {
@@ -306,7 +292,6 @@ type QuoteShape = {
 }
 
 type ExecuteOptions = Partial<QuoteShape> & {
-  slippage?: string
   slippageBps?: number
   recipient?: string
   quote?: string
@@ -325,7 +310,6 @@ const QUOTE_FLAGS = [
 
 const QUOTE_SHAPING_FLAGS = [
   ...QUOTE_FLAGS,
-  ["slippage", "--slippage <slippage>"],
   ["slippageBps", "--slippage-bps <bps>"],
   ["recipient", "--recipient <recipient>"],
 ] as const
@@ -364,7 +348,7 @@ function describeSavedQuote(saved: SavedSwapQuote): string {
     // The API fills total_price_usd from the tokens sent and total_cost_usd
     // from the tokens received, the reverse of what the OpenAPI field
     // descriptions say. Label by what the API returns.
-    `  Sends about $${response.quote.total_price_usd}, receives about $${response.quote.total_cost_usd} (USD estimates), slippage ${describeSlippage(response.quote)}`,
+    `  Sends about $${response.quote.total_price_usd}, receives about $${response.quote.total_cost_usd} (USD estimates), slippage ${response.quote.slippage_bps} bps`,
   ]
   lines.push(
     `  Recipient: ${request.recipient ?? `${request.address} (the wallet)`}`,
@@ -377,11 +361,4 @@ function describeSavedQuote(saved: SavedSwapQuote): string {
     )
   })
   return lines.join("\n")
-}
-
-// Quotes saved before the API reported slippage_bps carry only percentage points.
-function describeSlippage(quote: SavedSwapQuote["response"]["quote"]): string {
-  return quote.slippage_bps === undefined
-    ? `${quote.slippage_tolerance}%`
-    : `${quote.slippage_bps} bps`
 }

@@ -1,5 +1,16 @@
 # @opensea/cli
 
+## 6.0.0
+
+### Major Changes
+
+- 46693da: Remove the deprecated percentage-point `--slippage` flag from `opensea swaps quote` and `opensea swaps execute`, and `slippage` from the programmatic `swaps.quote`, `swaps.quoteForExecution` and `swaps.execute` options. Use `--slippage-bps` / `slippageBps` (basis points, 0 to 5000, 50 = 0.5%). `--slippage 0.5` now fails as an unknown option instead of requesting 0.5%. The saved-quote summary always shows slippage in bps, and `swaps execute --quote` refuses a quote saved before the API reported `slippage_bps`; re-quote with `opensea swaps quote --out <file>`.
+
+### Patch Changes
+
+- Updated dependencies [46693da]
+  - @opensea/sdk@16.0.0
+
 ## 5.7.0
 
 ### Minor Changes

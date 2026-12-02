@@ -1240,7 +1240,7 @@ describe("OpenSeaCLI", () => {
         toAddress: "0xbbb",
         quantity: "1000",
         address: "0xccc",
-        slippage: 0.02,
+        slippageBps: 20,
       })
       expect(mockGet).toHaveBeenCalledWith("/api/v2/swap/quote", {
         from_chain: "ethereum",
@@ -1249,7 +1249,7 @@ describe("OpenSeaCLI", () => {
         to_address: "0xbbb",
         quantity: "1000",
         address: "0xccc",
-        slippage: 0.02,
+        slippage_bps: 20,
         recipient: undefined,
       })
     })

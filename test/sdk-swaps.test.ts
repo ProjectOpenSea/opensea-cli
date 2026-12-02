@@ -451,7 +451,7 @@ describe("SwapsAPI saved quotes", () => {
         toAddress: "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
         quantity: "100000000000000",
         address: WALLET,
-        slippage: 0.02,
+        slippageBps: 20,
       })
 
       expect(saved).toEqual({
@@ -465,13 +465,13 @@ describe("SwapsAPI saved quotes", () => {
           to_address: "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
           quantity: "100000000000000",
           address: WALLET,
-          slippage: 0.02,
+          slippage_bps: 20,
         },
         response,
       })
       expect(mockGet).toHaveBeenCalledWith(
         "/api/v2/swap/quote",
-        expect.objectContaining({ address: WALLET, slippage: 0.02 }),
+        expect.objectContaining({ address: WALLET, slippage_bps: 20 }),
       )
     } finally {
       vi.useRealTimers()
@@ -690,9 +690,15 @@ describe("SwapsAPI saved quotes", () => {
       "request.quantity must be an integer",
     ],
     [
-      "a non-numeric slippage",
-      { ...valid(), request: { ...savedQuote().request, slippage: "1%" } },
-      "request.slippage must be a number",
+      "a response quote without slippage_bps",
+      {
+        ...valid(),
+        response: {
+          ...savedQuote().response,
+          quote: { ...savedQuote().response.quote, slippage_bps: undefined },
+        },
+      },
+      "response.quote.slippage_bps must be an integer",
     ],
     [
       "a fractional slippage_bps",

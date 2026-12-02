@@ -397,14 +397,14 @@ describe("swaps saved quotes", () => {
     })
   })
 
-  it("execute --quote shows percentage-point slippage for a quote saved without slippage_bps", async () => {
+  it("execute --quote refuses a quote saved without slippage_bps", async () => {
     const saved = freshSaved()
     delete (saved.response.quote as { slippage_bps?: number }).slippage_bps
     const file = writeSaved(saved)
 
-    await run(["execute", "--quote", file, "--dry-run"])
-
-    expect(stderr()).toContain("(USD estimates), slippage 0.01%")
+    await expect(
+      run(["execute", "--quote", file, "--dry-run"]),
+    ).rejects.toThrow("response.quote.slippage_bps must be an integer")
     expect(wallet.sendTransaction).not.toHaveBeenCalled()
   })
 
@@ -495,15 +495,13 @@ describe("swaps saved quotes", () => {
         file,
         "--quantity",
         "5",
-        "--slippage",
-        "0.2",
         "--slippage-bps",
         "20",
         "--recipient",
         "0xother",
       ]),
     ).rejects.toThrow(
-      "--quote cannot be combined with --quantity, --slippage, --slippage-bps, --recipient",
+      "--quote cannot be combined with --quantity, --slippage-bps, --recipient",
     )
     expect(wallet.getAddress).not.toHaveBeenCalled()
   })

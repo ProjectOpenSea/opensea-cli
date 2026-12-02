@@ -543,10 +543,10 @@ re-quoting. It refuses:
 - a quote built for an address other than the signing wallet
 - a quote with a transaction on a chain other than its `from_chain`
 
-`execute` without `--quote` fetches a fresh quote and signs it, so only its slippage setting (`--slippage-bps`, or the
-deprecated `--slippage`) bounds how far it can drift from a quote shown earlier.
+`execute` without `--quote` fetches a fresh quote and signs it, so only `--slippage-bps` bounds how far it can drift
+from a quote shown earlier.
 
-`--slippage-bps` sets the slippage tolerance in basis points, from 0 to 5000 (50 = 0.5%). Without it the API uses 1 bp. `--slippage` is deprecated: it takes percentage points (0.15 = 0.15%), not a fraction, and cannot be combined with `--slippage-bps`.
+`--slippage-bps` sets the slippage tolerance in basis points, from 0 to 5000 (50 = 0.5%). Without it the API uses 1 bp.
 
 ## Accounts
 

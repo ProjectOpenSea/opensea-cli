@@ -13,7 +13,11 @@ import type { components, OperationQueryParams } from "@opensea/api-types"
 
 import type { Camelize } from "@opensea/sdk"
 
-export type SwapQuoteParams = OperationQueryParams<"get_swap_quote">
+// The deprecated percentage-point `slippage` is left out; use `slippage_bps`.
+export type SwapQuoteParams = Omit<
+  OperationQueryParams<"get_swap_quote">,
+  "slippage"
+>
 export type SwapQuoteOptions = Camelize<SwapQuoteParams>
 
 type Schemas = components["schemas"]

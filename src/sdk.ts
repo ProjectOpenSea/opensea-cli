@@ -2231,8 +2231,6 @@ export class SwapsAPI {
       toChain: string
       toAddress: string
       quantity: string
-      /** @deprecated Use `slippageBps`. Percentage points (0.15 = 0.15%). */
-      slippage?: number
       /** Slippage tolerance in basis points (0 to 5000, 50 = 0.5%). */
       slippageBps?: number
       recipient?: string

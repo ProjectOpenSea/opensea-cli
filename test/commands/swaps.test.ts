@@ -100,7 +100,7 @@ describe("swapsCommand", () => {
     )
   })
 
-  it("quote subcommand passes optional slippage and recipient", async () => {
+  it("quote subcommand passes an optional recipient", async () => {
     ctx.mockClient.get.mockResolvedValue({ quote: {}, transactions: [] })
 
     const cmd = swapsCommand(ctx.getClient, ctx.getFormat)
@@ -119,8 +119,6 @@ describe("swapsCommand", () => {
         "1000",
         "--address",
         "0xccc",
-        "--slippage",
-        "0.05",
         "--recipient",
         "0xddd",
       ],
@@ -130,7 +128,6 @@ describe("swapsCommand", () => {
     expect(ctx.mockClient.get).toHaveBeenCalledWith(
       "/api/v2/swap/quote",
       expect.objectContaining({
-        slippage: 0.05,
         recipient: "0xddd",
       }),
     )
@@ -193,6 +190,38 @@ describe("swapsCommand", () => {
         { from: "user" },
       ),
     ).rejects.toThrow('"0.5" is not an integer')
+    expect(ctx.mockClient.get).not.toHaveBeenCalled()
+  })
+
+  it("quote subcommand rejects the removed percentage-point --slippage", async () => {
+    const cmd = swapsCommand(ctx.getClient, ctx.getFormat)
+    cmd.exitOverride()
+    const quote = cmd.commands.find(c => c.name() === "quote")
+    quote?.exitOverride()
+    quote?.configureOutput({ writeErr: () => {} })
+
+    await expect(
+      cmd.parseAsync(
+        [
+          "quote",
+          "--from-chain",
+          "base",
+          "--from-address",
+          "0xaaa",
+          "--to-chain",
+          "base",
+          "--to-address",
+          "0xbbb",
+          "--quantity",
+          "1000",
+          "--address",
+          "0xccc",
+          "--slippage",
+          "0.5",
+        ],
+        { from: "user" },
+      ),
+    ).rejects.toThrow("unknown option '--slippage'")
     expect(ctx.mockClient.get).not.toHaveBeenCalled()
   })
 })

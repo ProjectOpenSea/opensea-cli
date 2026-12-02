@@ -125,12 +125,6 @@ export function parseSavedSwapQuote(value: unknown): SavedSwapQuote {
     throw malformed("request.quantity must be an integer in smallest units")
   }
   if (
-    request.slippage !== undefined &&
-    (typeof request.slippage !== "number" || !Number.isFinite(request.slippage))
-  ) {
-    throw malformed("request.slippage must be a number")
-  }
-  if (
     request.slippage_bps !== undefined &&
     !Number.isSafeInteger(request.slippage_bps)
   ) {
@@ -150,6 +144,11 @@ export function parseSavedSwapQuote(value: unknown): SavedSwapQuote {
   if (!isRecord(response)) throw malformed("response must be an object")
   if (!isRecord(response.quote))
     throw malformed("response.quote must be an object")
+  if (!Number.isSafeInteger(response.quote.slippage_bps)) {
+    throw malformed(
+      "response.quote.slippage_bps must be an integer (quotes saved before the API reported basis points cannot be executed; re-quote with `opensea swaps quote --out <file>`)",
+    )
+  }
   const txs = response.transactions
   if (!Array.isArray(txs) || txs.length === 0) {
     throw malformed("response.transactions must be a non-empty array")
