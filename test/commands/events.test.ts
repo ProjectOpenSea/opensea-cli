@@ -103,6 +103,30 @@ describe("eventsCommand", () => {
     )
   })
 
+  it("by-account subcommand passes --collection as collection", async () => {
+    ctx.mockClient.get.mockResolvedValue({ asset_events: [] })
+
+    const cmd = eventsCommand(ctx.getClient, ctx.getFormat)
+    await cmd.parseAsync(
+      ["by-account", "0xabc", "--collection", "pudgypenguins"],
+      { from: "user" },
+    )
+
+    expect(ctx.mockClient.get).toHaveBeenCalledWith(
+      "/api/v2/events/accounts/0xabc",
+      expect.objectContaining({ collection: "pudgypenguins" }),
+    )
+  })
+
+  it("by-account subcommand omits collection when --collection is not set", async () => {
+    ctx.mockClient.get.mockResolvedValue({ asset_events: [] })
+
+    const cmd = eventsCommand(ctx.getClient, ctx.getFormat)
+    await cmd.parseAsync(["by-account", "0xabc"], { from: "user" })
+
+    expect(ctx.mockClient.get.mock.calls[0][1].collection).toBeUndefined()
+  })
+
   it("by-collection subcommand passes options", async () => {
     ctx.mockClient.get.mockResolvedValue({ asset_events: [] })
 

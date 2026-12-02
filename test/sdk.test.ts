@@ -900,6 +900,19 @@ describe("OpenSeaCLI", () => {
       await sdk.events.byAccount("0xabc", { eventType: "transfer" })
       expect(mockGet).toHaveBeenCalledWith("/api/v2/events/accounts/0xabc", {
         event_type: "transfer",
+        collection: undefined,
+        limit: undefined,
+        next: undefined,
+        chain: undefined,
+      })
+    })
+
+    it("byAccount forwards the collection filter", async () => {
+      mockGet.mockResolvedValue({ asset_events: [] })
+      await sdk.events.byAccount("0xabc", { collection: "pudgypenguins" })
+      expect(mockGet).toHaveBeenCalledWith("/api/v2/events/accounts/0xabc", {
+        event_type: undefined,
+        collection: "pudgypenguins",
         limit: undefined,
         next: undefined,
         chain: undefined,

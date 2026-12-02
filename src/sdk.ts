@@ -1598,6 +1598,7 @@ class EventsAPI {
     address: string,
     options?: {
       eventType?: EventType
+      collection?: string
       limit?: number
       next?: string
       chain?: Chain
@@ -1605,6 +1606,7 @@ class EventsAPI {
   ): Promise<{ asset_events: AssetEvent[]; next?: string }> {
     return this.client.get(`/api/v2/events/accounts/${pathSegment(address)}`, {
       event_type: options?.eventType,
+      collection: options?.collection,
       limit: options?.limit,
       next: options?.next,
       chain: options?.chain,

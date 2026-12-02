@@ -222,6 +222,7 @@ const { asset_events, next } = await client.events.list({
 const { asset_events, next } = await client.events.byAccount("0x123...", {
   eventType: "transfer",
   chain: "ethereum",
+  collection: "pudgypenguins", // optional collection slug
   limit: 10,
 })
 

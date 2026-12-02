@@ -1,5 +1,19 @@
 # @opensea/cli
 
+## 5.7.0
+
+### Minor Changes
+
+- c8a64d5: `opensea events by-account` takes `--collection <slug>`, and `OpenSeaCLI.events.byAccount` takes `collection`, to return only one collection's events for an account. Sale events in the output now include `marketplace`.
+
+### Patch Changes
+
+- Updated dependencies [c8a64d5]
+- Updated dependencies [c8a64d5]
+- Updated dependencies [7cbb989]
+  - @opensea/api-types@0.20.6
+  - @opensea/sdk@15.1.0
+
 ## 5.6.0
 
 ### Minor Changes

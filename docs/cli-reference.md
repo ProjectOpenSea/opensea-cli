@@ -419,12 +419,14 @@ opensea transactions receipt --request <receipt-request.json>
 
 ```bash
 opensea events list [--event-type <type>] [--after <timestamp>] [--before <timestamp>] [--limit <n>] [--next <cursor>]
-opensea events by-account <address> [--event-type <type>] [--chain <chain>] [--limit <n>] [--next <cursor>]
+opensea events by-account <address> [--event-type <type>] [--collection <slug>] [--chain <chain>] [--limit <n>] [--next <cursor>]
 opensea events by-collection <slug> [--event-type <type>] [--limit <n>] [--next <cursor>]
 opensea events by-nft <chain> <contract> <token-id> [--event-type <type>] [--limit <n>] [--next <cursor>]
 ```
 
 Event types: `sale`, `transfer`, `mint`, `listing`, `offer`, `trait_offer`, `collection_offer` ([details](events.md))
+
+`by-account --collection` takes a collection slug and returns a 404 for an unknown slug. Sale events include `marketplace` (for example `opensea` or `blur`).
 
 ## Search
 

@@ -73,13 +73,15 @@ export function eventsCommand(
         .command("by-account")
         .description("Get events for an account")
         .argument("<address>", "Account address")
-        .option("--event-type <type>", "Event type"),
+        .option("--event-type <type>", "Event type")
+        .option("--collection <slug>", "Only show events for this collection"),
     ),
   ).action(
     async (
       address: string,
       options: {
         eventType?: string
+        collection?: string
         chain?: string
         limit: string
         next?: string
@@ -92,6 +94,7 @@ export function eventsCommand(
         `/api/v2/events/accounts/${pathSegment(address)}`,
         {
           event_type: options.eventType,
+          collection: options.collection,
           chain: options.chain,
           limit: parseIntOption(options.limit, "--limit"),
           next: options.next,
