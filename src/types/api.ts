@@ -88,6 +88,10 @@ export type DropDeployResponse = Schemas["DropDeployResponse"]
 export type DropDeployReceiptResponse = Schemas["DropDeployReceiptResponse"]
 export type AccountResolveResponse = Schemas["AccountResolveResponse"]
 export type AssetMetadataResponse = Schemas["AssetMetadataResponse"]
+export type ApiKeyInfoResponse = Schemas["ApiKeyInfoResponse"]
+export type PackPullsResponse = Schemas["PackPullsResponse"]
+export type PackPullsQuery = OperationQueryParams<"get_pack_pulls">
+export type PackPullsOptions = Camelize<PackPullsQuery>
 
 // ── New endpoint types (api-types 0.4.0) ────────────────────────────
 

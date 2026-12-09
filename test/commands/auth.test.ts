@@ -44,6 +44,19 @@ describe("authCommand", () => {
     expect(names).toContain("unlink-wallet")
   })
 
+  it("key-info uses the authenticated client", async () => {
+    const ctx = createCommandTestContext()
+    ctx.mockClient.get.mockResolvedValue({ rate_limits: { read: "600/h" } })
+    const cmd = authCommand(
+      () => undefined,
+      ctx.getFormat,
+      () => undefined,
+      ctx.getClient,
+    )
+    await cmd.parseAsync(["key-info"], { from: "user" })
+    expect(ctx.mockClient.get).toHaveBeenCalledWith("/api/v2/auth/keys/info")
+  })
+
   it("unlink-wallet deletes the wallet via the client", async () => {
     const ctx = createCommandTestContext()
     ctx.mockClient.delete.mockResolvedValue({ success: true })

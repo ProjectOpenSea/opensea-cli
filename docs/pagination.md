@@ -4,7 +4,7 @@ The OpenSea API paginates with cursors. A paginated response has a `next` field 
 
 ## CLI
 
-Every paginated command takes `--next <cursor>`:
+Many paginated commands take `--next <cursor>`:
 
 ```bash
 # First page
@@ -18,9 +18,12 @@ opensea tokens trending --limit 5
 opensea tokens trending --limit 5 --next "abc123..."
 ```
 
+`nfts pack-pulls` instead takes `--cursor <cursor>`. Keep its window, pack, category and limit filters unchanged between pages.
+
 ### Commands that support pagination
 
 - `collections list`
+- `nfts pack-pulls` (uses `--cursor`)
 - `nfts list-by-collection`
 - `nfts list-by-contract`
 - `nfts list-by-account`

@@ -57,6 +57,26 @@ describe("OpenSeaCLI", () => {
     })
   })
 
+  it("forwards pack-pull filters and key-info requests", async () => {
+    mockGet.mockResolvedValue({ pulls: [], next: "next" })
+    await sdk.nfts.getPackPulls({
+      window: "week",
+      packId: "pack",
+      category: ["cards", "art"],
+      limit: 3,
+      cursor: "previous",
+    })
+    expect(mockGet).toHaveBeenCalledWith("/api/v2/packs/pulls", {
+      window: "week",
+      pack_id: "pack",
+      category: ["cards", "art"],
+      limit: 3,
+      cursor: "previous",
+    })
+    await sdk.keyInfo.get()
+    expect(mockGet).toHaveBeenCalledWith("/api/v2/auth/keys/info")
+  })
+
   describe("collections", () => {
     it("get calls correct endpoint", async () => {
       mockGet.mockResolvedValue({ name: "Test" })

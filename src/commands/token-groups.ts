@@ -9,7 +9,7 @@ export function tokenGroupsCommand(
   getFormat: () => OutputFormat,
 ): Command {
   const cmd = new Command("token-groups").description(
-    "Query token groups (equivalent currencies across chains, e.g. 'eth')",
+    "Query token groups (equivalent currencies across chains, e.g. 'ethereum')",
   )
 
   addPaginationOptions(
@@ -30,7 +30,7 @@ export function tokenGroupsCommand(
   cmd
     .command("get")
     .description("Get a single token group by slug")
-    .argument("<slug>", "Token group slug (e.g. 'eth')")
+    .argument("<slug>", "Token group slug (e.g. 'ethereum')")
     .action(async (slug: string) => {
       const client = getClient()
       await outputGet(

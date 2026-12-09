@@ -28,7 +28,7 @@ import {
 import type { OpenSeaClient } from "../client.js"
 import { DEFAULT_TIMEOUT_MS, USER_AGENT } from "../client.js"
 import type { OutputFormat } from "../output.js"
-import { formatOutput } from "../output.js"
+import { formatOutput, outputGet } from "../output.js"
 import { pathSegment } from "../parse.js"
 import type { WalletUnlinkResponse } from "../types/index.js"
 
@@ -147,6 +147,14 @@ export function authCommand(
         )
       }
       console.log(formatOutput({ ...rest, saved_to: savedTo }, getFormat()))
+    })
+
+  cmd
+    .command("key-info")
+    .description("Get the current API key's configured rates and expiration")
+    .action(async () => {
+      if (!getClient) throw new Error("API client is unavailable")
+      await outputGet(getClient(), getFormat(), "/api/v2/auth/keys/info")
     })
 
   // --- login ---

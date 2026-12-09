@@ -1,5 +1,22 @@
 # @opensea/cli
 
+## 6.2.0
+
+### Minor Changes
+
+- 8421f2f: Add read methods and commands for recent public pack pulls and API key information.
+
+### Patch Changes
+
+- 698d9e6: Use `ethereum`, a slug that exists, as the token group example in `opensea token-groups` help.
+- Updated dependencies [8421f2f]
+- Updated dependencies [020310e]
+- Updated dependencies [f0fe2ff]
+- Updated dependencies [5651b44]
+  - @opensea/sdk@16.2.0
+  - @opensea/api-types@0.20.7
+  - @opensea/wallet-adapters@2.1.2
+
 ## 6.1.0
 
 ### Minor Changes

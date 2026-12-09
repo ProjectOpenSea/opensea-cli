@@ -55,6 +55,16 @@ const { collections: pfpRanking } = await client.collections.topPfp({
 
 ## NFTs
 
+The public pack-pulls endpoint uses `cursor` (not `next`) in its request; retain the same filters across pages.
+
+```typescript
+const pulls = await client.nfts.getPackPulls({ window: "week", category: ["cards"], limit: 10 })
+if (pulls.next) {
+  const page2 = await client.nfts.getPackPulls({ window: "week", category: ["cards"], limit: 10, cursor: pulls.next })
+}
+const keyInfo = await client.keyInfo.get()
+```
+
 ```typescript
 const { nft } = await client.nfts.get("ethereum", "0x123...", "1")
 

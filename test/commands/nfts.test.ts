@@ -30,6 +30,44 @@ describe("nftsCommand", () => {
     expect(subcommands).toContain("contract")
   })
 
+  it("pack-pulls forwards every filter and cursor", async () => {
+    ctx.mockClient.get.mockResolvedValue({ pulls: [] })
+    const cmd = nftsCommand(ctx.getClient, ctx.getFormat)
+    await cmd.parseAsync(
+      [
+        "pack-pulls",
+        "--window",
+        "week",
+        "--pack-id",
+        "pack",
+        "--category",
+        "cards",
+        "--category",
+        "art",
+        "--limit",
+        "3",
+        "--cursor",
+        "next",
+      ],
+      { from: "user" },
+    )
+    expect(ctx.mockClient.get).toHaveBeenCalledWith("/api/v2/packs/pulls", {
+      window: "week",
+      pack_id: "pack",
+      category: ["cards", "art"],
+      limit: 3,
+      cursor: "next",
+    })
+  })
+
+  it("pack-pulls rejects limits outside the documented range", async () => {
+    const cmd = nftsCommand(ctx.getClient, ctx.getFormat)
+    await expect(
+      cmd.parseAsync(["pack-pulls", "--limit", "25"], { from: "user" }),
+    ).rejects.toThrow("--limit must be between 1 and 24")
+    expect(ctx.mockClient.get).not.toHaveBeenCalled()
+  })
+
   it("get subcommand fetches NFT", async () => {
     ctx.mockClient.get.mockResolvedValue({ nft: {} })
 

@@ -31,6 +31,7 @@ chain filter filters nothing and a command that needs a chain fails.
 
 ```bash
 opensea auth request-key [--save [--if-missing]]
+opensea auth key-info
 opensea whoami
 opensea auth refresh
 ```
@@ -218,6 +219,8 @@ only that update. The API ignores both flags with `--enabled false`.
 content the contract does not set is kept.
 
 ## NFTs
+
+`opensea nfts pack-pulls [--window day|week|month|all] [--pack-id <id>] [--category <category> ...] [--limit <1-24>] [--cursor <cursor>]` returns recent public pack pulls. Use the response's `next` as `--cursor` and keep filters unchanged between pages. `--category` is repeatable up to 10 times; the default limit is 24.
 
 ```bash
 opensea nfts get <chain> <contract> <token-id>

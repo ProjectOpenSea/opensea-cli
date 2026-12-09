@@ -65,6 +65,54 @@ export function nftsCommand(
   const cmd = new Command("nfts").description("Query NFTs")
 
   cmd
+    .command("pack-pulls")
+    .description("Get recent public pack pulls, newest first")
+    .option("--window <window>", "Time window: day, week, month, or all")
+    .option("--pack-id <id>", "Filter by pack ID (1–64 characters)")
+    .option(
+      "--category <category>",
+      "Filter by category (repeatable, up to 10)",
+      collectOption,
+    )
+    .option("--limit <limit>", "Number of results (1–24, default 24)")
+    .option("--cursor <cursor>", "Cursor from the previous response")
+    .action(
+      async (options: {
+        window?: string
+        packId?: string
+        category?: string[]
+        limit?: string
+        cursor?: string
+      }) => {
+        const limit =
+          options.limit === undefined
+            ? undefined
+            : parseIntOption(options.limit, "--limit")
+        if (limit !== undefined && (limit < 1 || limit > 24))
+          throw new Error("--limit must be between 1 and 24")
+        if (
+          options.window !== undefined &&
+          !["day", "week", "month", "all"].includes(options.window)
+        )
+          throw new Error("--window must be day, week, month, or all")
+        if (
+          options.packId !== undefined &&
+          (options.packId.length < 1 || options.packId.length > 64)
+        )
+          throw new Error("--pack-id must be 1–64 characters")
+        if ((options.category?.length ?? 0) > 10)
+          throw new Error("--category can be specified at most 10 times")
+        await outputGet(getClient(), getFormat(), "/api/v2/packs/pulls", {
+          window: options.window,
+          pack_id: options.packId,
+          category: options.category,
+          limit,
+          cursor: options.cursor,
+        })
+      },
+    )
+
+  cmd
     .command("get")
     .description("Get a single NFT")
     .argument("<chain>", "Chain (e.g. ethereum, base)")

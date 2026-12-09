@@ -22,6 +22,7 @@ import type {
   AgentRelationshipMutationResponse,
   AgentRelationshipRemovalResponse,
   AgentRelationshipRole,
+  ApiKeyInfoResponse,
   AssetEvent,
   AssetMetadataResponse,
   BatchCollectionsRequest,
@@ -95,6 +96,8 @@ import type {
   OhlcvResponse,
   OpenSeaClientConfig,
   OwnersPaginatedResponse,
+  PackPullsOptions,
+  PackPullsResponse,
   PaymentToken,
   PortfolioHistoryResponse,
   PortfolioStatsResponse,
@@ -206,6 +209,7 @@ export class OpenSeaCLI {
   private client: OpenSeaClient
 
   readonly chains: ChainsAPI
+  readonly keyInfo: KeyInfoAPI
   readonly collections: CollectionsAPI
   readonly drops: DropsAPI
   readonly nfts: NFTsAPI
@@ -228,6 +232,7 @@ export class OpenSeaCLI {
   constructor(config: OpenSeaClientConfig) {
     this.client = new OpenSeaClient(config)
     this.chains = new ChainsAPI(this.client)
+    this.keyInfo = new KeyInfoAPI(this.client)
     this.collections = new CollectionsAPI(this.client)
     this.drops = new DropsAPI(this.client)
     this.nfts = new NFTsAPI(this.client)
@@ -246,6 +251,14 @@ export class OpenSeaCLI {
     this.assets = new AssetsAPI(this.client)
     this.tools = new ToolsAPI(this.client)
     this.health = new HealthAPI(this.client)
+  }
+}
+
+class KeyInfoAPI {
+  constructor(private client: OpenSeaClient) {}
+
+  async get(): Promise<ApiKeyInfoResponse> {
+    return this.client.get("/api/v2/auth/keys/info")
   }
 }
 
@@ -1122,6 +1135,18 @@ function groupFacetFilterParams(
 
 class NFTsAPI {
   constructor(private client: OpenSeaClient) {}
+
+  async getPackPulls(
+    options: PackPullsOptions = {},
+  ): Promise<PackPullsResponse> {
+    return this.client.get("/api/v2/packs/pulls", {
+      window: options.window,
+      pack_id: options.packId,
+      category: options.category,
+      limit: options.limit,
+      cursor: options.cursor,
+    })
+  }
 
   async get(
     chain: Chain,

@@ -128,6 +128,8 @@ Run `opensea --help` for the current list, and see [docs/cli-reference.md](docs/
 
 Global options include `--api-key`, `--chain` (default `ethereum`), `--format` (`json`, `table` or `toon`), `--base-url`, `--fields`, `--max-lines`, `--timeout`, `--max-retries`, `--no-retry` and `--verbose`. A `--chain` you pass, before or after the subcommand, reaches subcommands that accept `--chain`. The `ethereum` default never does.
 
+Recent public pack pulls are available with `opensea nfts pack-pulls --window week --limit 10`; follow the returned `next` with `--cursor`, keeping filters unchanged. `opensea auth key-info` reports the current key's configured rates and expiration.
+
 ## Programmatic SDK
 
 `OpenSeaCLI` exposes the same commands as a typed client (`client.collections.get`,
