@@ -910,6 +910,22 @@ describe("OpenSeaCLI", () => {
       expect(mockGet).not.toHaveBeenCalled()
     })
 
+    it("durationLimits sends only order_type", async () => {
+      const response = {
+        min_duration_seconds: 3600,
+        max_duration_seconds: 15552000,
+        preset_durations_seconds: [3600],
+      }
+      mockGet.mockResolvedValue(response)
+
+      const result = await sdk.orders.durationLimits("collection_offer")
+
+      expect(mockGet).toHaveBeenCalledWith("/api/v2/orders/duration_limits", {
+        order_type: "collection_offer",
+      })
+      expect(result).toBe(response)
+    })
+
     it("cancelActions calls the order cancellation action endpoint", async () => {
       mockPost.mockResolvedValue({ steps: [] })
       const request = { address: "MakerBase58Address" }

@@ -160,6 +160,9 @@ const fulfillment = await client.offers.fulfillmentData(fulfillmentRequest)
 
 ```typescript
 const { order } = await client.orders.get("ethereum", "0x...", "0x...")
+
+// Minimum, maximum and preset durations in seconds for an EVM order type
+const limits = await client.orders.durationLimits("item_offer")
 ```
 
 ## Drops and cross-chain minting
@@ -480,9 +483,17 @@ try {
     console.error(error.statusCode)    // e.g. 404
     console.error(error.responseBody)  // raw response body
     console.error(error.path)          // e.g. "/api/v2/collections/nonexistent"
+    console.error(error.codes)         // e.g. ["NOT_FOUND"]
   }
 }
 ```
+
+`codes` holds one stable upper-case code per message in the body's `errors`, in the same order.
+Branch on it rather than on the message text. An error with no specific code carries the generic
+code for its status, such as `VALIDATION_ERROR`, `UNAUTHORIZED`, `NOT_FOUND`, `RATE_LIMITED`,
+`TEMPORARILY_UNAVAILABLE` or `INTERNAL_ERROR`. Order creation returns the rejection reason, such as
+`BASIC_ITEM_OFFER_MIN_OUTBID_INCREMENT`. `codes` is undefined when the body has none, as on swap
+route errors and 405 responses.
 
 ## Exports
 

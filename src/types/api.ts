@@ -67,6 +67,9 @@ export type StandardizedNftFacetsResponse =
 export type OffersResponse = Schemas["OffersResponse"]
 export type ListingsResponse = Schemas["ListingsResponse"]
 export type GetOrderResponse = Schemas["GetOrderResponse"]
+export type OrderDurationLimitsResponse = Schemas["OrderDurationLimitsResponse"]
+export type OrderDurationLimitsOrderType =
+  OperationQueryParams<"get_order_duration_limits">["order_type"]
 export type AssetEventsResponse = Schemas["AssetEventsResponse"]
 export type AccountResponse = Schemas["AccountResponse"]
 export type ContractResponse = Schemas["ContractResponse"]

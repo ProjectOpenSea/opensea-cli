@@ -46,5 +46,6 @@ try {
     console.error(error.statusCode) // e.g. 404
     console.error(error.responseBody) // raw API response
     console.error(error.path) // request path
+    console.error(error.codes) // e.g. ["NOT_FOUND"]
   }
 }

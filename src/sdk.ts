@@ -95,6 +95,8 @@ import type {
   OfferFulfillmentDataRequest,
   OhlcvResponse,
   OpenSeaClientConfig,
+  OrderDurationLimitsOrderType,
+  OrderDurationLimitsResponse,
   OwnersPaginatedResponse,
   PackPullsOptions,
   PackPullsResponse,
@@ -1636,6 +1638,18 @@ class OrdersAPI {
     return this.client.get(
       `/api/v2/orders/chain/${pathSegment(chain)}/protocol/${pathSegment(protocolAddress)}/${pathSegment(orderHash)}`,
     )
+  }
+
+  /**
+   * How long an order of the given type may last, in seconds, and the
+   * standard duration presets. These are the Seaport (EVM) rules.
+   */
+  async durationLimits(
+    orderType: OrderDurationLimitsOrderType,
+  ): Promise<OrderDurationLimitsResponse> {
+    return this.client.get("/api/v2/orders/duration_limits", {
+      order_type: orderType,
+    })
   }
 
   async cancelActions(

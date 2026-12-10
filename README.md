@@ -134,7 +134,7 @@ Recent public pack pulls are available with `opensea nfts pack-pulls --window we
 
 `OpenSeaCLI` exposes the same commands as a typed client (`client.collections.get`,
 `client.listings.best`, `client.tokens.trending`, `client.agent.declare`, and so on), and throws
-`OpenSeaAPIError` with `statusCode`, `responseBody` and `path` when a request fails.
+`OpenSeaAPIError` with `statusCode`, `responseBody`, `path` and `codes` when a request fails.
 [examples/programmatic-client.ts](examples/programmatic-client.ts) calls each group, and CI
 type-checks it against the current source.
 
@@ -178,6 +178,12 @@ The API does the encoding (the CLI sends `Accept: text/markdown`), so there is n
 - `1`: API error other than 401 or 429, or any other failure such as a network error
 - `2`: authentication error (missing API key, HTTP 401, or a rejected token refresh)
 - `3`: rate limited (HTTP 429)
+
+On an API error the CLI writes a JSON object to stderr. When the response body has them, it
+includes `codes`: one stable upper-case code per error message, in the same order, such as
+`NOT_FOUND`, `RATE_LIMITED` or `BASIC_ITEM_OFFER_MIN_OUTBID_INCREMENT`. Scripts should branch on
+`codes` rather than on `message`. The deprecated single `code` is still printed when the API sets
+it.
 
 ## Development
 

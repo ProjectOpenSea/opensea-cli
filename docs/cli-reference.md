@@ -282,9 +282,12 @@ opensea offers fulfillment-data --body <request.json>
 
 ```bash
 opensea orders get <chain> <protocol_address> <order_hash>
+opensea orders duration-limits <order_type>
 opensea orders cancel <chain> <protocol_address> <order_hash> [--body <request.json>]
 opensea orders cancel-actions <chain> <protocol_address> <order_identifier> --body <request.json> [--dry-run | --send ...]
 ```
+
+`orders duration-limits` prints the minimum, maximum and preset durations in seconds for `item_offer`, `collection_offer`, `trait_offer` or `listing`: the range to choose an expiration from. Order creation runs its own duration checks, so these are selection bounds rather than exact rejection thresholds. These are the EVM (Seaport) rules.
 
 ### Signing and sending marketplace steps
 
@@ -335,7 +338,7 @@ underfunded transaction then fails when submitted.
 the transactions in order, save `receipt_request` unchanged to a JSON file, and
 poll it with `transactions receipt` until the status is terminal.
 
-A paid allowlist stage whose OpenSea fee is below the drop's minimum cannot be minted until its creator publishes the stage again; `mint` and `cross-chain-mint` then fail with code `STAGE_FEE_BELOW_FLOOR`, which the error output includes.
+A paid allowlist stage whose OpenSea fee is below the drop's minimum cannot be minted until its creator publishes the stage again; `mint` and `cross-chain-mint` then fail with code `STAGE_FEE_BELOW_FLOOR`, which the error output includes in `codes`.
 
 ### Deploying a drop contract
 

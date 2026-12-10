@@ -13,8 +13,16 @@ import type {
   CancelRequest,
   CreateCancelOrderActionsRequest,
   CreateCancelOrderActionsResponse,
+  OrderDurationLimitsOrderType,
 } from "../types/index.js"
 import { resolveChainId } from "../wallet/index.js"
+
+const ORDER_DURATION_TYPES: readonly string[] = [
+  "item_offer",
+  "collection_offer",
+  "trait_offer",
+  "listing",
+] satisfies readonly OrderDurationLimitsOrderType[]
 
 export function ordersCommand(
   getClient: () => OpenSeaClient,
@@ -38,6 +46,29 @@ export function ordersCommand(
         )
       },
     )
+
+  cmd
+    .command("duration-limits")
+    .description(
+      "Get the minimum, maximum and preset durations in seconds for an EVM order type",
+    )
+    .argument(
+      "<order_type>",
+      "Order type: item_offer, collection_offer, trait_offer or listing",
+    )
+    .action(async (orderType: string) => {
+      if (!ORDER_DURATION_TYPES.includes(orderType)) {
+        throw new Error(
+          `<order_type> must be one of: ${ORDER_DURATION_TYPES.join(", ")}`,
+        )
+      }
+      await outputGet(
+        getClient(),
+        getFormat(),
+        "/api/v2/orders/duration_limits",
+        { order_type: orderType },
+      )
+    })
 
   cmd
     .command("cancel")

@@ -184,4 +184,39 @@ describe("ordersCommand path arguments", () => {
     ).rejects.toThrow(`Invalid path segment: "${segment}"`)
     expect(requestedPaths(ctx.mockClient)).toEqual([])
   })
+
+  it("duration-limits sends order_type and prints the limits", async () => {
+    const response = {
+      min_duration_seconds: 3600,
+      max_duration_seconds: 15552000,
+      preset_durations_seconds: [3600, 86400],
+    }
+    ctx.mockClient.get.mockResolvedValue(response)
+
+    const cmd = ordersCommand(ctx.getClient, ctx.getFormat)
+    await cmd.parseAsync(["duration-limits", "item_offer"], { from: "user" })
+
+    expect(ctx.mockClient.get).toHaveBeenCalledWith(
+      "/api/v2/orders/duration_limits",
+      { order_type: "item_offer" },
+    )
+    expect(ctx.consoleSpy).toHaveBeenCalledWith(
+      JSON.stringify(response, null, 2),
+    )
+  })
+
+  it("duration-limits rejects an unknown order type without a request", async () => {
+    const cmd = ordersCommand(ctx.getClient, ctx.getFormat)
+    await expect(
+      cmd.parseAsync(["duration-limits", "auction"], { from: "user" }),
+    ).rejects.toThrow("<order_type> must be one of")
+
+    expect(ctx.mockClient.get).not.toHaveBeenCalled()
+  })
+
+  it("duration-limits has no maker option", () => {
+    const cmd = ordersCommand(ctx.getClient, ctx.getFormat)
+    const sub = cmd.commands.find(c => c.name() === "duration-limits")
+    expect(sub?.options.map(o => o.long)).not.toContain("--maker")
+  })
 })

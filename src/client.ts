@@ -387,6 +387,15 @@ export class OpenSeaClient {
 }
 
 export class OpenSeaAPIError extends Error {
+  /**
+   * The body's `codes`: one stable upper-case code per entry in its `errors`,
+   * in the same order (for example `NOT_FOUND` or
+   * `BASIC_ITEM_OFFER_MIN_OUTBID_INCREMENT`). Branch on these rather than on
+   * the message text. Undefined when the body is not JSON or has no `codes`
+   * array, as on swap route errors and 405 responses.
+   */
+  public readonly codes: string[] | undefined
+
   constructor(
     public statusCode: number,
     public responseBody: string,
@@ -394,5 +403,22 @@ export class OpenSeaAPIError extends Error {
   ) {
     super(`OpenSea API error ${statusCode} on ${path}: ${responseBody}`)
     this.name = "OpenSeaAPIError"
+    this.codes = parseErrorCodes(responseBody)
   }
+}
+
+/** The `codes` array of a JSON error body, or undefined. */
+function parseErrorCodes(body: string): string[] | undefined {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(body)
+  } catch {
+    return undefined
+  }
+  if (parsed === null || typeof parsed !== "object") return undefined
+  const codes = (parsed as { codes?: unknown }).codes
+  if (!Array.isArray(codes) || !codes.every(c => typeof c === "string")) {
+    return undefined
+  }
+  return codes
 }

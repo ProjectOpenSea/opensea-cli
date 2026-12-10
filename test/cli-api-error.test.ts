@@ -136,6 +136,64 @@ describe("describeApiError", () => {
   it("leaves code out when the body carries none", () => {
     const { payload } = describeApiError(apiError(400, '{"errors":["bad"]}'))
     expect(payload).not.toHaveProperty("code")
+    expect(payload).not.toHaveProperty("codes")
+  })
+
+  it("surfaces codes aligned with the errors", () => {
+    const body = JSON.stringify({
+      errors: ["Insufficient balance", "Balance lookup failed"],
+      codes: ["INSUFFICIENT_PAYMENT_ASSET_BALANCE", "TEMPORARILY_UNAVAILABLE"],
+    })
+    const { exitCode, payload } = describeApiError(apiError(400, body))
+
+    expect(exitCode).toBe(1)
+    expect(payload).toEqual({
+      error: "API Error",
+      status: 400,
+      path: "/api/v2/drops/cool-cats/publish",
+      message: "Insufficient balance; Balance lookup failed",
+      response_body: body,
+      codes: ["INSUFFICIENT_PAYMENT_ASSET_BALANCE", "TEMPORARILY_UNAVAILABLE"],
+    })
+  })
+
+  it("prints codes next to the deprecated code when both are set", () => {
+    const { payload } = describeApiError(
+      apiError(
+        400,
+        JSON.stringify({
+          errors: ["outbid by at least 5%"],
+          codes: ["BASIC_ITEM_OFFER_MIN_OUTBID_INCREMENT"],
+          code: "BASIC_ITEM_OFFER_MIN_OUTBID_INCREMENT",
+        }),
+      ),
+    )
+
+    expect(payload.codes).toEqual(["BASIC_ITEM_OFFER_MIN_OUTBID_INCREMENT"])
+    expect(payload.code).toBe("BASIC_ITEM_OFFER_MIN_OUTBID_INCREMENT")
+  })
+
+  it("finds a code hint through codes when code is absent", () => {
+    const body = JSON.stringify({
+      errors: ["Stage fee below floor", "Something else"],
+      codes: ["STAGE_FEE_BELOW_FLOOR", "VALIDATION_ERROR"],
+    })
+    const { payload } = describeApiError(apiError(422, body))
+
+    expect(payload).not.toHaveProperty("code")
+    expect(payload.hint).toContain("Only the drop's creator can fix it")
+  })
+
+  it("keeps the status hint when no code has a hint of its own", () => {
+    const { payload } = describeApiError(
+      apiError(
+        401,
+        JSON.stringify({ errors: ["nope"], codes: ["UNAUTHORIZED"] }),
+      ),
+    )
+
+    expect(payload.codes).toEqual(["UNAUTHORIZED"])
+    expect(payload.hint).toContain("opensea auth login")
   })
 
   it("keeps 429 on the rate-limit exit code without a hint", () => {
@@ -146,5 +204,29 @@ describe("describeApiError", () => {
     expect(exitCode).toBe(3)
     expect(payload.error).toBe("Rate Limited")
     expect(payload).not.toHaveProperty("hint")
+  })
+})
+
+describe("OpenSeaAPIError.codes", () => {
+  const error = (body: string) =>
+    new OpenSeaAPIError(404, body, "/api/v2/collections/nope")
+
+  it("reads codes from a JSON error body", () => {
+    expect(
+      error(JSON.stringify({ errors: ["not found"], codes: ["NOT_FOUND"] }))
+        .codes,
+    ).toEqual(["NOT_FOUND"])
+  })
+
+  it("is undefined for a body without a string codes array", () => {
+    for (const body of [
+      "Not Found",
+      "null",
+      '{"errors":["not found"]}',
+      '{"errors":["x"],"codes":[null]}',
+      '{"errors":["x"],"codes":"NOT_FOUND"}',
+    ]) {
+      expect(error(body).codes).toBeUndefined()
+    }
   })
 })

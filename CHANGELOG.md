@@ -1,5 +1,23 @@
 # @opensea/cli
 
+## 6.3.0
+
+### Minor Changes
+
+- d50ec00: Add `opensea orders duration-limits <order_type>` and `client.orders.durationLimits(orderType)` for the minimum, maximum and preset order durations in seconds.
+- d50ec00: `OpenSeaAPIError` gains `codes`, parsed from the response body, and the CLI's stderr error output includes `codes` when the body has them. The deprecated `code` is still printed when the API sets it, and code hints now match on `codes` too.
+
+### Patch Changes
+
+- db19561: Describe `opensea orders duration-limits` results as bounds to choose an expiration from rather than exact rejection thresholds.
+- Updated dependencies [db19561]
+- Updated dependencies [db19561]
+- Updated dependencies [d50ec00]
+- Updated dependencies [d50ec00]
+- Updated dependencies [d50ec00]
+  - @opensea/api-types@0.20.8
+  - @opensea/sdk@16.4.0
+
 ## 6.2.0
 
 ### Minor Changes
