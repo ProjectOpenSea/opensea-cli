@@ -1,4 +1,4 @@
-import { Command } from "commander"
+import { Command, Option } from "commander"
 import type { OpenSeaClient } from "../client.js"
 import {
   addSendOptions,
@@ -17,6 +17,7 @@ import {
   addPaginationOptions,
   addTraitsOption,
   parseIntOption,
+  parseOrderPageLimit,
   parseTraitsOption,
   pathSegment,
   readJsonBodyOption,
@@ -26,6 +27,7 @@ import type {
   CreateListingActionsResponse,
   CreateListingFulfillmentActionsRequest,
   CreateListingFulfillmentActionsResponse,
+  CrossChainFulfillmentRequest,
   CrossChainFulfillmentResponse,
   FulfillListingResponse,
   GetOrderResponse,
@@ -84,6 +86,7 @@ export function listingsCommand(
       .command("all")
       .description("Get all listings for a collection")
       .argument("<collection>", "Collection slug"),
+    "Number of results (1–200)",
   )
     .option("--maker <address>", "Filter by order maker address")
     .option(
@@ -106,7 +109,7 @@ export function listingsCommand(
           getFormat(),
           `/api/v2/listings/collection/${pathSegment(collection)}/all`,
           {
-            limit: parseIntOption(options.limit, "--limit"),
+            limit: parseOrderPageLimit(options.limit),
             next: options.next,
             maker: options.maker,
             include_private_listings: options.includePrivateListings,
@@ -122,12 +125,31 @@ export function listingsCommand(
         "Bulk-buy items from a collection (any payment token); with --send, buy with the configured wallet",
       )
       .requiredOption("--collection <slug>", "Collection slug to sweep")
-      .requiredOption("--max-items <n>", "Maximum number of items to buy", v =>
-        parseIntOption(v, "--max-items"),
+      .requiredOption(
+        "--max-items <n>",
+        "Maximum number of items to buy (1–50)",
+        v => {
+          const maxItems = parseIntOption(v, "--max-items")
+          if (maxItems < 1 || maxItems > 50) {
+            throw new Error("--max-items must be between 1 and 50")
+          }
+          return maxItems
+        },
       )
       .requiredOption(
-        "--max-price-per-item <wei>",
-        "Maximum price per item in wei of the payment token",
+        "--max-price-per-item <amount>",
+        "Positive decimal price per item, not base units (e.g. 0.05 for 0.05 ETH when the listing and payment currencies are ETH). Do not rely on this to cap funding-token spend for cross-currency sweeps.",
+        value => {
+          const significand = /^\+?(\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.exec(
+            value,
+          )?.[1]
+          if (!significand || !/[1-9]/.test(significand)) {
+            throw new Error(
+              "--max-price-per-item must be a positive decimal amount in token units (not base units)",
+            )
+          }
+          return value
+        },
       )
       .requiredOption("--buyer <address>", "Buyer wallet address")
       .requiredOption(
@@ -192,6 +214,7 @@ export function listingsCommand(
           "--include-private-listings",
           "Include private listings (excluded by default)",
         ),
+      "Number of results (1–200)",
     ),
   ).action(
     async (
@@ -209,7 +232,7 @@ export function listingsCommand(
         getFormat(),
         `/api/v2/listings/collection/${pathSegment(collection)}/best`,
         {
-          limit: parseIntOption(options.limit, "--limit"),
+          limit: parseOrderPageLimit(options.limit),
           next: options.next,
           traits: options.traits
             ? parseTraitsOption(options.traits)
@@ -260,24 +283,37 @@ export function listingsCommand(
           "Supports same-chain, cross-token, and cross-chain purchases. " +
           "--send runs only Seaport calls and payment-token approvals",
       )
-      .requiredOption(
-        "--hashes <hashes>",
-        "Comma-separated order hashes to fulfill",
+      .addOption(
+        new Option(
+          "--body <path>",
+          "Path to a full cross-chain fulfillment JSON request (unsigned output only)",
+        ).conflicts([
+          "hashes",
+          "listingChain",
+          "protocolAddress",
+          "fulfiller",
+          "paymentChain",
+          "paymentToken",
+          "recipient",
+          "send",
+          "dryRun",
+        ]),
       )
-      .requiredOption(
+      .option("--hashes <hashes>", "Comma-separated order hashes to fulfill")
+      .option(
         "--listing-chain <chain>",
         "Chain slug where the listings live (must be EVM)",
       )
-      .requiredOption(
+      .option(
         "--protocol-address <address>",
         "Seaport contract address for the listings",
       )
-      .requiredOption("--fulfiller <address>", "Buyer wallet address")
-      .requiredOption(
+      .option("--fulfiller <address>", "Buyer wallet address")
+      .option(
         "--payment-chain <chain>",
         "Chain slug of the payment token (EVM or SVM)",
       )
-      .requiredOption(
+      .option(
         "--payment-token <address>",
         "Payment token contract address (0x0...0 for native)",
       )
@@ -285,62 +321,87 @@ export function listingsCommand(
   ).action(
     async (
       options: SendOptions & {
-        hashes: string
-        listingChain: string
-        protocolAddress: string
-        fulfiller: string
-        paymentChain: string
-        paymentToken: string
+        body?: string
+        hashes?: string
+        listingChain?: string
+        protocolAddress?: string
+        fulfiller?: string
+        paymentChain?: string
+        paymentToken?: string
         recipient?: string
       },
     ) => {
-      const client = getClient()
-      const hashes = options.hashes.split(",").map(h => h.trim())
-      const listings = hashes.map(hash => ({
-        hash,
-        chain: options.listingChain,
-        protocol_address: options.protocolAddress,
-      }))
-      const body: Record<string, unknown> = {
-        listings,
-        fulfiller: { address: options.fulfiller },
-        payment: {
-          chain: options.paymentChain,
-          token_address: options.paymentToken,
-        },
+      const path = "/api/v2/listings/cross_chain_fulfillment_data"
+      if (options.body !== undefined) {
+        const body = readJsonBodyOption<CrossChainFulfillmentRequest>(
+          options.body,
+          "--body",
+        )
+        const result = await getClient().post<CrossChainFulfillmentResponse>(
+          path,
+          body,
+        )
+        console.log(formatOutput(result, getFormat()))
+        return
       }
-      if (options.recipient) {
-        body.recipient = options.recipient
+      const {
+        hashes: orderHashes,
+        listingChain,
+        protocolAddress,
+        fulfiller,
+        paymentChain,
+        paymentToken,
+        recipient,
+      } = options
+      if (
+        orderHashes === undefined ||
+        listingChain === undefined ||
+        protocolAddress === undefined ||
+        fulfiller === undefined ||
+        paymentChain === undefined ||
+        paymentToken === undefined
+      ) {
+        throw new Error(
+          "Pass --body <path> or all of --hashes, --listing-chain, --protocol-address, --fulfiller, --payment-chain and --payment-token",
+        )
+      }
+      const client = getClient()
+      const hashes = orderHashes.split(",").map(h => h.trim())
+      const body: CrossChainFulfillmentRequest = {
+        listings: hashes.map(hash => ({
+          hash,
+          chain: listingChain,
+          protocol_address: protocolAddress,
+        })),
+        fulfiller: { address: fulfiller },
+        payment: { chain: paymentChain, token_address: paymentToken },
+        ...(recipient ? { recipient } : {}),
       }
       await runMarketplaceSteps({
         client,
         format: getFormat(),
         options,
-        account: options.fulfiller,
-        recipient: options.recipient,
+        account: fulfiller,
+        recipient,
         purpose: "listing fulfillment",
-        request: () =>
-          client.post<CrossChainFulfillmentResponse>(
-            "/api/v2/listings/cross_chain_fulfillment_data",
-            body,
-          ),
+        request: () => client.post<CrossChainFulfillmentResponse>(path, body),
         paymentAmount: () =>
           listingsPaymentAmount(
             client,
-            options.listingChain,
-            options.protocolAddress,
+            listingChain,
+            protocolAddress,
             hashes,
-            options.paymentToken,
+            paymentToken,
           ),
         plan: (response, _requested, paymentAmount) => ({
           steps: planSwapTransactions(
             response.transactions,
-            options.fulfiller,
-            options.paymentToken,
+            fulfiller,
+            paymentToken,
             {
               chainIds: [
-                resolveChainId(options.listingChain),
-                resolveChainId(options.paymentChain),
+                resolveChainId(listingChain),
+                resolveChainId(paymentChain),
               ],
               paymentAmount,
             },
@@ -419,6 +480,7 @@ export function listingsCommand(
       plan: response => ({
         steps: planActionSteps(response.steps, request.fulfiller.address, {
           chainId: resolveChainId(request.listing.chain),
+          fulfillmentAction: "buyItemAction",
         }),
       }),
     })

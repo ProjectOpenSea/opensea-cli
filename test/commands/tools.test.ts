@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { toolsCommand } from "../../src/commands/tools.js"
 import {
@@ -27,6 +30,51 @@ describe("toolsCommand", () => {
     expect(subcommands).toContain("activity")
     expect(subcommands).toContain("list")
     expect(subcommands).toContain("saved")
+    expect(subcommands).toContain("report-usage")
+  })
+
+  it("reports the JSON request without changing verification fields", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "opensea-tool-usage-"))
+    const file = join(dir, "usage.json")
+    const body = {
+      tool_endpoint: "https://example.com/tool",
+      verification_type: "x402_settlement",
+      x402: { tx_hash: "0xabc" },
+    }
+    writeFileSync(file, JSON.stringify(body))
+    ctx.mockClient.post.mockResolvedValue({ success: true })
+    try {
+      await toolsCommand(ctx.getClient, ctx.getFormat).parseAsync(
+        ["report-usage", "--request", file],
+        { from: "user" },
+      )
+      expect(ctx.mockClient.post).toHaveBeenCalledWith(
+        "/api/v2/tools/usage",
+        body,
+      )
+      expect(ctx.consoleSpy).toHaveBeenCalledWith(
+        JSON.stringify({ success: true }, null, 2),
+      )
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it("rejects an invalid usage request file without calling the API", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "opensea-tool-usage-"))
+    const file = join(dir, "usage.json")
+    writeFileSync(file, "{")
+    try {
+      await expect(
+        toolsCommand(ctx.getClient, ctx.getFormat).parseAsync(
+          ["report-usage", "--request", file],
+          { from: "user" },
+        ),
+      ).rejects.toThrow("--request: could not read or parse")
+      expect(ctx.mockClient.post).not.toHaveBeenCalled()
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 
   it("search subcommand passes all options", async () => {
@@ -61,7 +109,7 @@ describe("toolsCommand", () => {
       expect.objectContaining({
         query: "nft appraiser",
         registry_chain: "8453",
-        tags: "nft,defi",
+        tags: ["nft", "defi"],
         access_type: "open",
         creator: "0x1234",
         sort_by: "newest",

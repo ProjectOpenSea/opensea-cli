@@ -79,6 +79,28 @@ describe("nftsCommand", () => {
     )
   })
 
+  it("collection fetches the NFT collection with encoded path segments", async () => {
+    ctx.mockClient.get.mockResolvedValue({ collection: "cats" })
+    const cmd = nftsCommand(ctx.getClient, ctx.getFormat)
+    await cmd.parseAsync(["collection", "base/1", "0xc/2", "7/3"], {
+      from: "user",
+    })
+    expect(ctx.mockClient.get).toHaveBeenCalledWith(
+      "/api/v2/chain/base%2F1/contract/0xc%2F2/nfts/7%2F3/collection",
+    )
+  })
+
+  it("metadata fetches the NFT metadata with encoded path segments", async () => {
+    ctx.mockClient.get.mockResolvedValue({ name: "NFT" })
+    const cmd = nftsCommand(ctx.getClient, ctx.getFormat)
+    await cmd.parseAsync(["metadata", "ethereum", "0xabc", "1/2"], {
+      from: "user",
+    })
+    expect(ctx.mockClient.get).toHaveBeenCalledWith(
+      "/api/v2/metadata/ethereum/0xabc/1%2F2",
+    )
+  })
+
   it("list-by-collection passes --has-agent-binding", async () => {
     ctx.mockClient.get.mockResolvedValue({ nfts: [] })
     const cmd = nftsCommand(ctx.getClient, ctx.getFormat)

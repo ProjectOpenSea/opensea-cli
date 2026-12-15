@@ -88,6 +88,14 @@ describe("dropsCommand", () => {
     vi.restoreAllMocks()
   })
 
+  it("warns in save-edits help that stages replace the complete set", () => {
+    const cmd = dropsCommand(ctx.getClient, ctx.getFormat)
+    const save = cmd.commands.find(command => command.name() === "save-edits")
+    expect(save?.helpInformation()).toContain(
+      "stages replace the complete stage set",
+    )
+  })
+
   it("creates command with correct name and subcommands", () => {
     const cmd = dropsCommand(ctx.getClient, ctx.getFormat)
     expect(cmd.name()).toBe("drops")
@@ -139,7 +147,7 @@ describe("dropsCommand", () => {
       "/api/v2/drops",
       expect.objectContaining({
         type: "upcoming",
-        chains: "ethereum,base",
+        chains: ["ethereum", "base"],
         limit: 10,
         cursor: "abc",
       }),
@@ -213,6 +221,78 @@ describe("dropsCommand", () => {
       "/api/v2/drops/cool-cats/mint",
       { minter: "0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045", quantity: 2 },
     )
+  })
+
+  it.each([
+    ["mint", ["--minter", "0xm"], "/api/v2/drops/cool/mint"],
+    [
+      "cross-chain-mint",
+      [
+        "--payer",
+        "0xp",
+        "--minter",
+        "0xm",
+        "--payment-chain",
+        "base",
+        "--payment-token",
+        "0xt",
+      ],
+      "/api/v2/drops/cool/cross_chain_mint",
+    ],
+  ])("%s forwards stage and price safeguards", async (command, args, path) => {
+    ctx.mockClient.post.mockResolvedValue({})
+    await dropsCommand(ctx.getClient, ctx.getFormat).parseAsync(
+      [
+        command,
+        "cool",
+        ...args,
+        "--expected-stage-uuid",
+        "stage-1",
+        "--max-mint-price",
+        "10000000000000000000",
+      ],
+      { from: "user" },
+    )
+    expect(ctx.mockClient.post).toHaveBeenCalledWith(
+      path,
+      expect.objectContaining({
+        expected_stage_uuid: "stage-1",
+        max_mint_price: "10000000000000000000",
+      }),
+    )
+  })
+
+  it.each([
+    ["mint", ["--minter", "0xm"]],
+    [
+      "cross-chain-mint",
+      [
+        "--payer",
+        "0xp",
+        "--minter",
+        "0xm",
+        "--payment-chain",
+        "base",
+        "--payment-token",
+        "0xt",
+      ],
+    ],
+  ])("%s rejects invalid safeguards and quantities before requests", async (command, args) => {
+    for (const flags of [
+      ["--max-mint-price", "-1"],
+      ["--max-mint-price", "1.5"],
+      ["--max-mint-price", "1".repeat(79)],
+      ["--quantity", "0"],
+      ["--quantity", "101"],
+    ]) {
+      await expect(
+        dropsCommand(ctx.getClient, ctx.getFormat).parseAsync(
+          [command, "cool", ...args, ...flags],
+          { from: "user" },
+        ),
+      ).rejects.toThrow()
+    }
+    expect(ctx.mockClient.post).not.toHaveBeenCalled()
   })
 
   it("mint --skip-balance-check posts skip_balance_check", async () => {

@@ -11,6 +11,13 @@ import {
   pathSegment,
 } from "../parse.js"
 
+function splitList(value?: string): string[] | undefined {
+  return value
+    ?.split(",")
+    .map(item => item.trim())
+    .filter(Boolean)
+}
+
 function addTimeRangeOptions(cmd: Command): Command {
   return cmd
     .option("--after <timestamp>", "Filter events after this Unix timestamp")
@@ -42,7 +49,7 @@ export function eventsCommand(
         .description("List events")
         .option(
           "--event-type <type>",
-          "Event type (sale, transfer, mint, listing, offer, trait_offer, collection_offer)",
+          "Comma-separated event types (sale, transfer, mint, listing, offer, trait_offer, collection_offer)",
         ),
     )
       // GET /api/v2/events has no chain filter. The option stays declared,
@@ -69,7 +76,7 @@ export function eventsCommand(
       }
       const client = getClient()
       await outputGet(client, getFormat(), "/api/v2/events", {
-        event_type: options.eventType,
+        event_type: splitList(options.eventType),
         ...timeRangeParams(options),
         limit: parseIntOption(options.limit, "--limit"),
         next: options.next,
@@ -84,7 +91,7 @@ export function eventsCommand(
           .command("by-account")
           .description("Get events for an account")
           .argument("<address>", "Account address")
-          .option("--event-type <type>", "Event type")
+          .option("--event-type <type>", "Comma-separated event types")
           .option(
             "--collection <slug>",
             "Only show events for this collection",
@@ -110,7 +117,7 @@ export function eventsCommand(
         getFormat(),
         `/api/v2/events/accounts/${pathSegment(address)}`,
         {
-          event_type: options.eventType,
+          event_type: splitList(options.eventType),
           collection: options.collection,
           chain: options.chain,
           ...timeRangeParams(options),
@@ -128,7 +135,7 @@ export function eventsCommand(
           .command("by-collection")
           .description("Get events for a collection")
           .argument("<slug>", "Collection slug")
-          .option("--event-type <type>", "Event type"),
+          .option("--event-type <type>", "Comma-separated event types"),
       ),
     ),
   ).action(
@@ -149,7 +156,7 @@ export function eventsCommand(
         getFormat(),
         `/api/v2/events/collection/${pathSegment(slug)}`,
         {
-          event_type: options.eventType,
+          event_type: splitList(options.eventType),
           ...timeRangeParams(options),
           limit: parseIntOption(options.limit, "--limit"),
           next: options.next,
@@ -169,7 +176,7 @@ export function eventsCommand(
         .argument("<chain>", "Chain")
         .argument("<contract>", "Contract address")
         .argument("<token-id>", "Token ID")
-        .option("--event-type <type>", "Event type"),
+        .option("--event-type <type>", "Comma-separated event types"),
     ),
   ).action(
     async (
@@ -190,7 +197,7 @@ export function eventsCommand(
         getFormat(),
         `/api/v2/events/chain/${pathSegment(chain)}/contract/${pathSegment(contract)}/nfts/${pathSegment(tokenId)}`,
         {
-          event_type: options.eventType,
+          event_type: splitList(options.eventType),
           ...timeRangeParams(options),
           limit: parseIntOption(options.limit, "--limit"),
           next: options.next,

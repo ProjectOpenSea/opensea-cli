@@ -25,18 +25,26 @@ export function searchCommand(
         limit: string
       },
     ) => {
-      const client = getClient()
-      const params: Record<string, unknown> = {
-        query,
-        limit: parseIntOption(options.limit, "--limit"),
-      }
-      if (options.types) {
-        params.asset_types = options.types
+      const limit = parseIntOption(options.limit, "--limit")
+      if (limit > 50) throw new Error("--limit must not exceed 50")
+      const params: Record<string, unknown> = { query, limit }
+      if (options.types !== undefined) {
+        const types = options.types.split(",")
+        if (
+          types.some(
+            type => !["collection", "nft", "token", "account"].includes(type),
+          )
+        ) {
+          throw new Error(
+            "--types must contain collection, nft, token, or account",
+          )
+        }
+        params.asset_types = types
       }
       if (options.chains) {
-        params.chains = options.chains
+        params.chains = options.chains.split(",")
       }
-      await outputGet(client, getFormat(), "/api/v2/search", params)
+      await outputGet(getClient(), getFormat(), "/api/v2/search", params)
     },
   )
 

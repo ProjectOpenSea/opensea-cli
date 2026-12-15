@@ -13,6 +13,7 @@ import {
   addPaginationOptions,
   parseFloatOption,
   parseIntOption,
+  parseOrderPageLimit,
   parseTraitsOption,
   pathSegment,
   readJsonBodyOption,
@@ -62,6 +63,7 @@ export function offersCommand(
       .command("all")
       .description("Get all offers for a collection")
       .argument("<collection>", "Collection slug"),
+    "Number of results (1–200)",
   )
     .option("--maker <address>", "Filter by order maker address")
     .action(
@@ -75,7 +77,7 @@ export function offersCommand(
           getFormat(),
           `/api/v2/offers/collection/${pathSegment(collection)}/all`,
           {
-            limit: parseIntOption(options.limit, "--limit"),
+            limit: parseOrderPageLimit(options.limit),
             next: options.next,
             maker: options.maker,
           },
@@ -93,6 +95,7 @@ export function offersCommand(
         "--contract-address <address>",
         "Token contract, for collections that span several contracts",
       ),
+    "Number of results (1–200)",
   ).action(
     async (
       collection: string,
@@ -105,7 +108,7 @@ export function offersCommand(
         getFormat(),
         `/api/v2/offers/collection/${pathSegment(collection)}/nfts/${pathSegment(tokenId)}`,
         {
-          limit: parseIntOption(options.limit, "--limit"),
+          limit: parseOrderPageLimit(options.limit),
           next: options.next,
           contract_address: options.contractAddress,
         },
@@ -118,6 +121,7 @@ export function offersCommand(
       .command("collection")
       .description("Get collection offers")
       .argument("<collection>", "Collection slug"),
+    "Number of results (1–200)",
   ).action(
     async (collection: string, options: { limit: string; next?: string }) => {
       const client = getClient()
@@ -126,7 +130,7 @@ export function offersCommand(
         getFormat(),
         `/api/v2/offers/collection/${pathSegment(collection)}`,
         {
-          limit: parseIntOption(options.limit, "--limit"),
+          limit: parseOrderPageLimit(options.limit),
           next: options.next,
         },
       )
@@ -169,7 +173,7 @@ export function offersCommand(
       .option("--value <value>", "Trait value as a string")
       .option(
         "--mode <mode>",
-        "Bid category (STRING, NUMERIC, MULTI); inferred from the other options when omitted",
+        "Bid category (STRING, NUMERIC, MULTI); pass by itself to list all offers in that category",
       )
       .option("--float-value <n>", "Trait value as a decimal number")
       .option("--int-value <n>", "Trait value as an integer")
@@ -179,6 +183,7 @@ export function offersCommand(
         "--traits <json>",
         'Multi-trait filters (JSON array, e.g. \'[{"traitType":"Background","value":"Red"}]\')',
       ),
+    "Number of results (1–200)",
   ).action(
     async (
       collection: string,
@@ -195,8 +200,8 @@ export function offersCommand(
         next?: string
       },
     ) => {
-      if (!options.type && !options.traits) {
-        throw new Error("Provide --type or --traits")
+      if (!options.type && !options.traits && !options.mode) {
+        throw new Error("Provide --type, --traits, or --mode")
       }
       const client = getClient()
       await outputGet(
@@ -226,7 +231,7 @@ export function offersCommand(
           traits: options.traits
             ? parseTraitsOption(options.traits)
             : undefined,
-          limit: parseIntOption(options.limit, "--limit"),
+          limit: parseOrderPageLimit(options.limit),
           next: options.next,
         },
       )
@@ -310,6 +315,7 @@ export function offersCommand(
       plan: response => ({
         steps: planActionSteps(response.steps, request.fulfiller.address, {
           chainId: resolveChainId(request.offer.chain),
+          fulfillmentAction: "acceptOfferAction",
         }),
       }),
     })

@@ -14,6 +14,7 @@ import {
   pathSegment,
   readJsonBodyOption,
   requireChainOption,
+  splitCommaSeparatedOption,
 } from "../parse.js"
 import { DropsAPI } from "../sdk.js"
 import type {
@@ -22,7 +23,6 @@ import type {
   CrossChainDropMintResponse,
   DropDeployRequest,
   DropDeployResponse,
-  DropEligibilityResponse,
   DropMintResponse,
   DropTransactionResponse,
   SaveDropEditsRequest,
@@ -43,6 +43,23 @@ import {
   WALLET_PROVIDERS,
   WrongChainTypeError,
 } from "../wallet/index.js"
+
+function parseMaxMintPrice(value: string | undefined): string | undefined {
+  if (value !== undefined && !/^[0-9]{1,78}$/.test(value)) {
+    throw new Error(
+      "--max-mint-price must be a decimal string of 1 to 78 digits",
+    )
+  }
+  return value
+}
+
+function parseMintQuantity(value: string): number {
+  const quantity = parseIntOption(value, "--quantity")
+  if (quantity < 1 || quantity > 100) {
+    throw new Error("--quantity must be between 1 and 100")
+  }
+  return quantity
+}
 
 async function readStdin(): Promise<string> {
   const chunks: Buffer[] = []
@@ -306,7 +323,7 @@ export function dropsCommand(
       const client = getClient()
       await outputGet(client, getFormat(), "/api/v2/drops", {
         type: options.type,
-        chains: options.chains,
+        chains: splitCommaSeparatedOption(options.chains),
         limit: parseIntOption(options.limit, "--limit"),
         cursor: options.next,
       })
@@ -343,10 +360,7 @@ export function dropsCommand(
     .description("Check drop eligibility for the authenticated wallet")
     .argument("<slug>", "Collection slug")
     .action(async (slug: string) => {
-      const client = getClient()
-      const result = await client.get<DropEligibilityResponse>(
-        `/api/v2/drops/${pathSegment(slug)}/eligibility`,
-      )
+      const result = await new DropsAPI(getClient()).eligibility(slug)
       console.log(formatOutput(result, getFormat()))
     })
 
@@ -357,7 +371,12 @@ export function dropsCommand(
     )
     .argument("<slug>", "Collection slug")
     .requiredOption("--minter <address>", "Wallet address to receive tokens")
-    .option("--quantity <n>", "Number of tokens to mint", "1")
+    .option("--quantity <n>", "Number of tokens to mint (1–100)", "1")
+    .option("--expected-stage-uuid <uuid>", "Require this mint stage")
+    .option(
+      "--max-mint-price <wei>",
+      "Maximum total mint price in native-token wei, excluding gas and cross-chain fees",
+    )
     .option(
       "--token-id <id>",
       "Token ID to mint (decimal). Required for an ERC-1155 drop, which mints one token per request; omit it for an ERC-721 drop",
@@ -382,11 +401,14 @@ export function dropsCommand(
           quantity: string
           tokenId?: string
           skipBalanceCheck?: boolean
+          expectedStageUuid?: string
+          maxMintPrice?: string
           send?: boolean
           walletProvider?: string
         },
       ) => {
-        const quantity = parseIntOption(options.quantity, "--quantity")
+        const quantity = parseMintQuantity(options.quantity)
+        const maxMintPrice = parseMaxMintPrice(options.maxMintPrice)
         const tokenId =
           options.tokenId === undefined
             ? undefined
@@ -399,6 +421,8 @@ export function dropsCommand(
             quantity,
             tokenId,
             skipBalanceCheck: options.skipBalanceCheck,
+            expectedStageUuid: options.expectedStageUuid,
+            maxMintPrice,
           })
           console.log(formatOutput(tx, format))
           return
@@ -416,6 +440,8 @@ export function dropsCommand(
           quantity,
           tokenId,
           skipBalanceCheck: options.skipBalanceCheck,
+          expectedStageUuid: options.expectedStageUuid,
+          maxMintPrice,
         })
         const result = await drops.sendMintTransaction(tx, wallet, {
           onSending: sending =>
@@ -448,7 +474,12 @@ export function dropsCommand(
       "--payment-token <address>",
       "Payment token contract or the null address for native currency",
     )
-    .option("--quantity <n>", "Number of tokens to mint", "1")
+    .option("--quantity <n>", "Number of tokens to mint (1–100)", "1")
+    .option("--expected-stage-uuid <uuid>", "Require this mint stage")
+    .option(
+      "--max-mint-price <wei>",
+      "Maximum total mint price in native-token wei, excluding gas and cross-chain fees",
+    )
     .option(
       "--token-id <id>",
       "Token ID to mint (decimal). Required for an ERC-1155 drop, which mints one token per request; omit it for an ERC-721 drop",
@@ -463,19 +494,27 @@ export function dropsCommand(
           paymentToken: string
           quantity: string
           tokenId?: string
+          expectedStageUuid?: string
+          maxMintPrice?: string
         },
       ) => {
         const client = getClient()
         const request: CrossChainDropMintRequest = {
           payer: options.payer,
           minter: options.minter,
-          quantity: parseIntOption(options.quantity, "--quantity"),
+          quantity: parseMintQuantity(options.quantity),
           payment: {
             chain: options.paymentChain,
             token_address: options.paymentToken,
           },
           ...(options.tokenId !== undefined && {
             token_id: parseTokenIdOption(options.tokenId, "--token-id"),
+          }),
+          ...(options.expectedStageUuid !== undefined && {
+            expected_stage_uuid: options.expectedStageUuid,
+          }),
+          ...(options.maxMintPrice !== undefined && {
+            max_mint_price: parseMaxMintPrice(options.maxMintPrice),
           }),
         }
         const result = await client.post<CrossChainDropMintResponse>(
@@ -618,7 +657,9 @@ export function dropsCommand(
 
   cmd
     .command("save-edits")
-    .description("Save edits to a drop's stages and settings (Creator Studio)")
+    .description(
+      "Save a draft; stages replace the complete stage set (Creator Studio)",
+    )
     .argument("<slug>", "Collection slug")
     .requiredOption(
       "--body <path>",
@@ -630,10 +671,7 @@ export function dropsCommand(
         options.body,
         "--body",
       )
-      const result = await client.post(
-        `/api/v2/drops/${pathSegment(slug)}`,
-        request,
-      )
+      const result = await new DropsAPI(client).saveEdits(slug, request)
       console.log(formatOutput(result, getFormat()))
     })
 
@@ -642,10 +680,7 @@ export function dropsCommand(
     .description("Request a presigned upload for a drop allowlist file")
     .argument("<slug>", "Collection slug")
     .action(async (slug: string) => {
-      const client = getClient()
-      const result = await client.post(
-        `/api/v2/drops/${pathSegment(slug)}/allowlist`,
-      )
+      const result = await new DropsAPI(getClient()).createAllowlistUpload(slug)
       console.log(formatOutput(result, getFormat()))
     })
 
@@ -663,10 +698,7 @@ export function dropsCommand(
         options.body,
         "--body",
       )
-      const result = await client.post(
-        `/api/v2/drops/${pathSegment(slug)}/allowlist/validate`,
-        request,
-      )
+      const result = await new DropsAPI(client).validateAllowlist(slug, request)
       console.log(formatOutput(result, getFormat()))
     })
 
@@ -684,10 +716,7 @@ export function dropsCommand(
         options.body,
         "--body",
       )
-      const result = await client.post(
-        `/api/v2/drops/${pathSegment(slug)}/prereveal-item`,
-        request,
-      )
+      const result = await new DropsAPI(client).savePrerevealItem(slug, request)
       console.log(formatOutput(result, getFormat()))
     })
 
@@ -705,10 +734,7 @@ export function dropsCommand(
         options.body,
         "--body",
       )
-      const result = await client.post(
-        `/api/v2/drops/${pathSegment(slug)}/items`,
-        request,
-      )
+      const result = await new DropsAPI(client).saveItem(slug, request)
       console.log(formatOutput(result, getFormat()))
     })
 
@@ -728,8 +754,9 @@ export function dropsCommand(
           options.body,
           "--body",
         )
-        const result = await client.put(
-          `/api/v2/drops/${pathSegment(slug)}/items/${pathSegment(tokenId)}`,
+        const result = await new DropsAPI(client).updateSelfMintItem(
+          slug,
+          tokenId,
           request,
         )
         console.log(formatOutput(result, getFormat()))
@@ -752,8 +779,9 @@ export function dropsCommand(
           options.body,
           "--body",
         )
-        const result = await client.patch(
-          `/api/v2/drops/${pathSegment(slug)}/items/${pathSegment(tokenId)}`,
+        const result = await new DropsAPI(client).updateItem(
+          slug,
+          tokenId,
           request,
         )
         console.log(formatOutput(result, getFormat()))

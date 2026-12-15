@@ -57,6 +57,29 @@ describe("authCommand", () => {
     expect(ctx.mockClient.get).toHaveBeenCalledWith("/api/v2/auth/keys/info")
   })
 
+  it("requests and prints the wallet link nonce and statement", async () => {
+    const ctx = createCommandTestContext()
+    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {})
+    ctx.mockClient.post.mockResolvedValue({
+      nonce: "nonce",
+      statement: "statement",
+    })
+    const cmd = authCommand(
+      () => undefined,
+      ctx.getFormat,
+      () => undefined,
+      ctx.getClient,
+    )
+    await cmd.parseAsync(["wallet-link-nonce"], { from: "user" })
+    expect(ctx.mockClient.post).toHaveBeenCalledWith(
+      "/api/v2/accounts/wallets/siwx/nonce",
+    )
+    expect(JSON.parse(logSpy.mock.calls[0][0] as string)).toEqual({
+      nonce: "nonce",
+      statement: "statement",
+    })
+  })
+
   it("unlink-wallet deletes the wallet via the client", async () => {
     const ctx = createCommandTestContext()
     ctx.mockClient.delete.mockResolvedValue({ success: true })

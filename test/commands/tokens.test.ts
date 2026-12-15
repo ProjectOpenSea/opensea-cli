@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { tokensCommand } from "../../src/commands/tokens.js"
 import {
@@ -32,6 +35,35 @@ describe("tokensCommand", () => {
     expect(subcommands).toContain("liquidity-pools")
   })
 
+  it("batch reads the requested contracts and prints the returned tokens", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "token-batch-"))
+    try {
+      const path = join(dir, "body.json")
+      const body = {
+        contracts: [
+          { chain: "base", address: "0xabc" },
+          { chain: "base", address: "missing" },
+        ],
+      }
+      writeFileSync(path, JSON.stringify(body))
+      ctx.mockClient.post.mockResolvedValue({ tokens: [{ address: "0xabc" }] })
+      const log = vi.spyOn(console, "log").mockImplementation(() => {})
+      await tokensCommand(ctx.getClient, ctx.getFormat).parseAsync(
+        ["batch", "--body", path],
+        { from: "user" },
+      )
+      expect(ctx.mockClient.post).toHaveBeenCalledWith(
+        "/api/v2/tokens/batch",
+        body,
+      )
+      expect(JSON.parse(log.mock.calls[0][0] as string)).toEqual({
+        tokens: [{ address: "0xabc" }],
+      })
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
   it("activity-stats subcommand passes selected windows", async () => {
     ctx.mockClient.get.mockResolvedValue({ windows: {} })
 
@@ -45,6 +77,37 @@ describe("tokensCommand", () => {
       "/api/v2/chain/base/token/0xabc/activity/stats",
       { windows: "1h,24h" },
     )
+  })
+
+  it("activity-stats accepts the 32-character limit", async () => {
+    ctx.mockClient.get.mockResolvedValue({ windows: {} })
+    const windows = Array(11).fill("1h").join(",")
+    expect(windows).toHaveLength(32)
+    await tokensCommand(ctx.getClient, ctx.getFormat).parseAsync(
+      ["activity-stats", "base", "0xabc", "--windows", windows],
+      { from: "user" },
+    )
+    expect(ctx.mockClient.get).toHaveBeenCalledWith(
+      "/api/v2/chain/base/token/0xabc/activity/stats",
+      { windows },
+    )
+  })
+
+  it.each([
+    "",
+    "1h,",
+    "1h, 24h",
+    "1d",
+    "1h,1h,1h,1h,1h,1h,1h,1h,1h,1h,1h,1h",
+  ])("activity-stats rejects invalid windows %s before requesting", async windows => {
+    const cmd = tokensCommand(ctx.getClient, ctx.getFormat)
+    await expect(
+      cmd.parseAsync(
+        ["activity-stats", "base", "0xabc", "--windows", windows],
+        { from: "user" },
+      ),
+    ).rejects.toThrow("--windows must be a comma-separated list")
+    expect(ctx.mockClient.get).not.toHaveBeenCalled()
   })
 
   it("trending subcommand passes options", async () => {
@@ -67,7 +130,7 @@ describe("tokensCommand", () => {
     expect(ctx.mockClient.get).toHaveBeenCalledWith(
       "/api/v2/tokens/trending",
       expect.objectContaining({
-        chains: "ethereum,base",
+        chains: ["ethereum", "base"],
         limit: 10,
         cursor: "abc123",
       }),
@@ -97,13 +160,28 @@ describe("tokensCommand", () => {
     ctx.mockClient.get.mockResolvedValue({ tokens: [] })
 
     const cmd = tokensCommand(ctx.getClient, ctx.getFormat)
-    await cmd.parseAsync(["top", "--limit", "5", "--next", "cursor1"], {
-      from: "user",
-    })
+    await cmd.parseAsync(
+      [
+        "top",
+        "--chains",
+        "base, ethereum",
+        "--limit",
+        "5",
+        "--next",
+        "cursor1",
+      ],
+      {
+        from: "user",
+      },
+    )
 
     expect(ctx.mockClient.get).toHaveBeenCalledWith(
       "/api/v2/tokens/top",
-      expect.objectContaining({ limit: 5, cursor: "cursor1" }),
+      expect.objectContaining({
+        chains: ["base", "ethereum"],
+        limit: 5,
+        cursor: "cursor1",
+      }),
     )
   })
 
@@ -164,6 +242,32 @@ describe("tokensCommand", () => {
         limit: 25,
         next: "page-1",
       }),
+    )
+  })
+
+  it.each([
+    "0",
+    "51",
+    "1.5",
+    "abc",
+  ])("rejects invalid account activity limit %s before a request", async limit => {
+    const cmd = tokensCommand(ctx.getClient, ctx.getFormat)
+    await expect(
+      cmd.parseAsync(["account-activity", "0xdef", "--limit", limit], {
+        from: "user",
+      }),
+    ).rejects.toThrow("--limit")
+    expect(ctx.mockClient.get).not.toHaveBeenCalled()
+  })
+
+  it.each(["1", "50"])("accepts account activity limit %s", async limit => {
+    const cmd = tokensCommand(ctx.getClient, ctx.getFormat)
+    await cmd.parseAsync(["account-activity", "0xdef", "--limit", limit], {
+      from: "user",
+    })
+    expect(ctx.mockClient.get).toHaveBeenCalledWith(
+      "/api/v2/account/0xdef/token-activity",
+      expect.objectContaining({ limit: Number(limit) }),
     )
   })
 

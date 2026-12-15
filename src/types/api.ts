@@ -5,7 +5,13 @@
  * CLI-specific types (swap, search UI, token details) are defined locally.
  */
 
-import type { components, OperationQueryParams } from "@opensea/api-types"
+import type {
+  components,
+  OperationPathParams,
+  OperationQueryParams,
+  OperationRequestBody,
+  OperationResponse,
+} from "@opensea/api-types"
 
 // ── Re-exports from @opensea/api-types ──────────────────────────────
 // These are the canonical API types. When the spec changes, they update
@@ -47,9 +53,13 @@ export type ProtocolData = Schemas["ProtocolData"]
 export type IntervalStat = Schemas["IntervalStat"]
 export type Total = Schemas["Total"]
 export type PricingCurrencies = Schemas["PricingCurrencies"]
+export type TokenGroupResponse = Schemas["TokenGroupResponse"]
+export type TokenGroupPaginatedResponse = Schemas["TokenGroupPaginatedResponse"]
+export type TokenGroupsQuery = OperationQueryParams<"get_token_groups">
 
 // ── API response types from @opensea/api-types ──────────────────────
 
+export type NftRefreshResponse = OperationResponse<"refresh_nft_metadata">
 export type CollectionResponse = Schemas["CollectionResponse"]
 export type CollectionDetailedResponse = Schemas["CollectionDetailedResponse"]
 export type CollectionPaginatedResponse = Schemas["CollectionPaginatedResponse"]
@@ -60,6 +70,7 @@ export type TopPfpCollectionsResponse = Schemas["TopPfpCollectionsResponse"]
 export type TraitFloorsResponse = Schemas["TraitFloorsResponse"]
 export type NftResponse = Schemas["NftResponse"]
 export type NftListResponse = Schemas["NftListResponse"]
+export type AccountNftListResponse = Schemas["AccountNftListResponse"]
 export type StandardizedNft = Schemas["StandardizedNft"]
 export type StandardizedNftListResponse = Schemas["StandardizedNftListResponse"]
 export type StandardizedNftFacetsResponse =
@@ -72,7 +83,18 @@ export type OrderDurationLimitsOrderType =
   OperationQueryParams<"get_order_duration_limits">["order_type"]
 export type AssetEventsResponse = Schemas["AssetEventsResponse"]
 export type AccountResponse = Schemas["AccountResponse"]
-export type ContractResponse = Schemas["ContractResponse"]
+export type SocialProfilePageResponse = Schemas["SocialProfilePageResponse"]
+export type ProfileRelationshipResponse = Schemas["ProfileRelationshipResponse"]
+export type ProfileSocialMutationResponse =
+  Schemas["ProfileSocialMutationResponse"]
+export type SocialProfileQuery = OperationQueryParams<"get_account_followers">
+// The live API can return null for contracts without a collection, despite the schema.
+export type ContractResponse = Omit<
+  Schemas["ContractResponse"],
+  "collection"
+> & {
+  collection: string | null
+}
 export type FulfillListingResponse = Schemas["FulfillListingResponse"]
 
 // ── Drop types from @opensea/api-types ─────────────────────────────
@@ -92,6 +114,8 @@ export type DropDeployReceiptResponse = Schemas["DropDeployReceiptResponse"]
 export type AccountResolveResponse = Schemas["AccountResolveResponse"]
 export type AssetMetadataResponse = Schemas["AssetMetadataResponse"]
 export type ApiKeyInfoResponse = Schemas["ApiKeyInfoResponse"]
+export type AccountPackRipsResponse = OperationResponse<"get_account_pack_rips">
+export type AccountPackRipsQuery = OperationQueryParams<"get_account_pack_rips">
 export type PackPullsResponse = Schemas["PackPullsResponse"]
 export type PackPullsQuery = OperationQueryParams<"get_pack_pulls">
 export type PackPullsOptions = Camelize<PackPullsQuery>
@@ -191,14 +215,9 @@ export type CollectionOrderBy =
   | "num_owners"
   | "market_cap"
 
-export type EventType =
-  | "sale"
-  | "transfer"
-  | "mint"
-  | "listing"
-  | "offer"
-  | "trait_offer"
-  | "collection_offer"
+export type EventType = NonNullable<
+  OperationQueryParams<"list_events">["event_type"]
+>[number]
 
 export type OrderSide = "ask" | "bid"
 
@@ -251,12 +270,7 @@ export type TokenBalancePaginatedResponse =
   Schemas["TokenBalancePaginatedResponse"]
 
 export type TokenBalanceSortBy =
-  | "USD_VALUE"
-  | "MARKET_CAP"
-  | "ONE_DAY_VOLUME"
-  | "PRICE"
-  | "ONE_DAY_PRICE_CHANGE"
-  | "SEVEN_DAY_PRICE_CHANGE"
+  OperationQueryParams<"get_token_balances_by_account">["sort_by"]
 
 export type CrossChainFulfillmentRequest =
   Schemas["CrossChainFulfillmentRequest"]
@@ -277,9 +291,16 @@ export type ValidateMetadataResponse = Schemas["ValidateMetadataResponse"]
 // ── Scoped-token write endpoints (social, favorites, orders, profile,
 //    drops, collections, wallets) ────────────────────────────────────
 
+export type TokenPaginatedResponse = Schemas["TokenPaginatedResponse"]
+export type PerpetualFuturePaginatedResponse =
+  Schemas["PerpetualFuturePaginatedResponse"]
 export type WatchlistRequest = Schemas["WatchlistRequest"]
 export type FavoriteResponse = Schemas["FavoriteResponse"]
 export type CancelRequest = Schemas["CancelRequest"]
+export type CancelResponse = Schemas["CancelResponse"]
+export type WalletLinkRequest = OperationRequestBody<"link_wallet_with_siwx">
+export type WalletLinkResponse = OperationResponse<"link_wallet_with_siwx">
+export type WalletLinkNonceResponse = OperationResponse<"get_wallet_link_nonce">
 export type WalletUnlinkResponse = Schemas["WalletUnlinkResponse"]
 export type WalletVisibilityResponse = Schemas["WalletVisibilityResponse"]
 export type AgentProfileRelationshipsResponse =
@@ -329,6 +350,12 @@ export type ProfileShelfResponse = Schemas["ProfileShelfResponse"]
 export type ProfileShelfActionResponse = Schemas["ProfileShelfActionResponse"]
 
 export type SaveDropEditsRequest = Schemas["SaveDropEditsRequest"]
+export type SaveDropResponse = Schemas["SaveDropResponse"]
+export type PrerevealDropItemResponse = Schemas["PrerevealDropItemResponse"]
+export type SelfMintDropItemResponse = Schemas["SelfMintDropItemResponse"]
+export type DropItemResponse = Schemas["DropItemResponse"]
+export type ValidateDropAllowlistResponse =
+  Schemas["ValidateDropAllowlistResponse"]
 export type SavePrerevealDropItemRequest =
   Schemas["SavePrerevealDropItemRequest"]
 export type SaveSelfMintDropItemRequest = Schemas["SaveSelfMintDropItemRequest"]
@@ -347,7 +374,14 @@ export type DropMetadataUploadProgressResponse =
   Schemas["DropMetadataUploadProgressResponse"]
 export type DropItemsPaginatedResponse = Schemas["DropItemsPaginatedResponse"]
 
+export type CollectionImageType =
+  OperationPathParams<"upload_collection_image">["image_type"]
 export type ModifyCollectionRequest = Schemas["ModifyCollectionRequest"]
+export type ModifyCollectionResponse = Schemas["ModifyCollectionResponse"]
+export type UpdateCollectionMetadataResponse =
+  Schemas["UpdateCollectionMetadataResponse"]
+export type SetCollectionVisibilityResponse =
+  Schemas["SetCollectionVisibilityResponse"]
 export type UpdateCollectionMetadataRequest =
   Schemas["UpdateCollectionMetadataRequest"]
 export type SetCollectionVisibilityRequest =
@@ -391,6 +425,12 @@ export type ToolUsageResponse = Schemas["ToolUsageResponse"]
 export type ToolListPaginatedResponse = Schemas["ToolListPaginatedResponse"]
 export type ToolActivityPaginatedResponse =
   Schemas["ToolActivityPaginatedResponse"]
+export type SavedToolsQuery = OperationQueryParams<"list_saved_tools">
+export type RemoveSavedToolQuery = OperationQueryParams<"unsave_tool">
+export type SavedToolRequest = Schemas["SavedToolRequest"]
+export type SavedToolResponse = Schemas["SavedToolResponse"]
+export type SavedToolsPaginatedResponse = Schemas["SavedToolsPaginatedResponse"]
+export type SavedToolActionResponse = Schemas["SavedToolActionResponse"]
 
 export type CollectionNftQuery = OperationQueryParams<"get_nfts_by_collection">
 export type CollectionStatsQuery = OperationQueryParams<"get_collection_stats">

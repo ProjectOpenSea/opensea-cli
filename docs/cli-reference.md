@@ -34,7 +34,12 @@ opensea auth request-key [--save [--if-missing]]
 opensea auth key-info
 opensea whoami
 opensea auth refresh
+opensea auth wallet-link-nonce
+opensea auth link-wallet [--chain-arch <EVM|SVM|BITCOIN>] [--chain-id <id>] [--domain <domain>] [--uri <uri>]
+opensea auth unlink-wallet <wallet>
 ```
+
+Wallet linking and unlinking require `write:wallets`. `link-wallet` obtains a single-use nonce and statement, signs them with the wallet being linked, and submits the request. For manual SIWX construction, `wallet-link-nonce` returns the statement and nonce to sign verbatim; the nonce expires after ten minutes and is bound to the authenticated account.
 
 The API key comes from `--api-key`, then `OPENSEA_API_KEY`, then
 `~/.opensea/api_key` (`OPENSEA_CONFIG_DIR` overrides the directory). An empty
@@ -126,9 +131,14 @@ a second set of credentials apart.
 
 ```bash
 opensea collections get <slug>
+opensea collections batch [--slugs <comma-separated-slugs> | --body <json-file>]
 opensea collections list [--chain <chain>] [--order-by <field>] [--creator <username>] [--include-hidden] [--limit <n>] [--next <cursor>]
+opensea collections trending [--timeframe <window>] [--chains <list>] [--category <category>] [--limit <n>] [--next <cursor>]
+opensea collections top [--sort-by <field>] [--chains <list>] [--category <category>] [--limit <n>] [--next <cursor>]
 opensea collections stats <slug> [--volume-timeframe <window>]
-opensea collections offer-aggregates <slug> [--include-depth] [--limit <n>] [--next <cursor>] [--sort-direction <dir>]
+opensea collections offer-aggregates <slug> [--include-depth] [--limit <n>] [--next <cursor>] [--sort-direction <asc|desc>]
+opensea collections holders <slug> [--owned-by <address>] [--limit <n>] [--next <cursor>] [--sort-direction <asc|desc>]
+opensea collections floor-prices <slug> [--timeframe <window>] [--resolution <count>]
 opensea collections traits <slug>
 opensea collections trait-floors <slug>
 opensea collections pfp-profiles <slug> [--limit <n>] [--next <cursor>]
@@ -137,12 +147,15 @@ opensea collections top-pfp [--limit <n>] [--chain <chain>] [--chains <list>] [-
 
 `--volume-timeframe` accepts `one_hour`, `one_day`, `seven_days`, `thirty_days`, or `one_year`; buckets are oldest first, with numeric Unix-seconds `time`, decimal-string `usd`, and `native` currency amounts. Absent buckets are omitted and the current bucket may be incomplete. `--include-depth` adds capped listing/offer buckets priced in their payment token, independently of offer pagination. Both expansions are opt-in.
 
+Offer aggregates and holders require only an API key. Both default to 20 rows and descending sort; use `--limit` from 1 to 100 and pass the response's `next` to `--next`. Depth uses up to 50 price buckets per side and is independent of sorting as well as pagination. Floor history defaults to `one_day`; `--resolution` controls the number of points, and `floor-prices --help` lists the available windows.
+
 `trait-floors` prints the floor price of each text trait value with at least
 one active listing. `pfp-profiles` lists profiles whose profile picture is a
-verified NFT from the collection. `top-pfp` ranks collections by that wearer
-count. Its `--limit` takes 1 to 50 (default 20). `--chains` takes a
-comma-separated list and combines with `--chain`; without either it ranks
-across every chain.
+verified NFT from the collection; its `--limit` takes 1 to 100. `top-pfp`
+ranks collections by that wearer count. Its `--limit` takes 1 to 50 (default 20),
+and the minimum floor price must not exceed the maximum. `--chains` and
+`--categories` take comma-separated values. `--chains` combines with `--chain`;
+without either it ranks across every chain.
 
 `--order-by` values: `created_date`, `one_day_change`, `seven_day_volume`, `seven_day_change`, `num_owners`, `market_cap`
 
@@ -154,6 +167,9 @@ reads public state with the API key alone.
 
 ```bash
 opensea collections get-metadata <slug>
+opensea collections modify <slug> --body <path>
+opensea collections set-visibility <slug> --hidden <true|false>
+opensea collections upload-image <slug> <profile_picture|banner_image> --content-type <mime>
 opensea collections update-metadata <slug> --body <path>
 opensea collections upload-page-media <slug> <placement> --content-type <mime> [--file <path>]
 opensea collections set-pricing-currency <slug> --stablecoin <true|false>
@@ -164,6 +180,8 @@ opensea collections creator-fee-enforcement <slug>
 opensea collections set-creator-fee-enforcement <slug> --enabled <true|false> [--allow-eip7702-transfers <true|false>] [--allow-smart-wallet-transfers <true|false>] [--send] [--wallet-provider <provider>]
 opensea collections refresh <slug>
 ```
+
+`modify` and `update-metadata` take snake_case JSON request bodies. `modify` changes only the fields you send. `set-visibility` requires the owner; hiding fails if more than one wallet holds minted tokens. `upload-image` returns a signed context, not a completed upload. Use the exact MIME type, submit the bytes with `opensea drops upload-file --context <path|-> --file <path>`, then pass its token as `logo_image_token` or `banner_image_token` to `modify`. Do not log or share the signed URL or fields.
 
 `get-metadata` prints the saved page (hero, about, overview) in the shape of
 the `update-metadata` body, plus the page's preview URL. To keep a saved image
@@ -224,12 +242,18 @@ content the contract does not set is kept.
 
 ```bash
 opensea nfts get <chain> <contract> <token-id>
+opensea nfts collection <chain> <contract> <token-id>
+opensea nfts metadata <chain> <contract> <token-id>
 opensea nfts list-by-collection <slug> [--limit <n>] [--next <cursor>] [--traits <json>] [--has-agent-binding <true|false>] [--is-listed <true|false>] [--price-min <price>] [--price-max <price>] [--rarity-min <rank>] [--rarity-max <rank>] [--sort-by <field>] [--sort-direction <dir>] [--numeric-traits <json>]
 opensea nfts list-by-contract <chain> <contract> [--limit <n>] [--next <cursor>]
 opensea nfts list-by-account <chain> <address> [--limit <n>] [--next <cursor>] [--include-auto-hidden] [--collection <slug>]
 opensea nfts list-by-group <group> [--include-catalog] [--franchise <v>] [--grader <v>] [--grade <v>] [--subject <v>] [--year <v>] [--set <v>] [--language <v>] [--edition <v>] [--product-type <v>] [--collection-slug <slug>] [--query <text>] [--is-listed <true|false>] [--min-estimated-value-usd <usd>] [--max-estimated-value-usd <usd>] [--sort-by <field>] [--sort-direction <dir>] [--limit <n>] [--next <cursor>]
 opensea nfts group-facets <group> [--facet-type <type>] [--collection-slug <slug>] [attribute filters]
 opensea nfts refresh <chain> <contract> <token-id> [--ignore-cache]
+opensea nfts validate-metadata <chain> <contract> <token-id> [--ignore-cache]
+opensea nfts batch --body <path>
+opensea nfts owners <chain> <contract> <token-id> [--limit <n>] [--next <cursor>]
+opensea nfts analytics <chain> <contract> <token-id>
 opensea nfts contract <chain> <address>
 ```
 
@@ -252,16 +276,21 @@ opensea listings best <collection> [--limit <n>] [--next <cursor>] [--traits <js
 opensea listings best-for-nft <collection> <token-id> [--include-private-listings] [--contract-address <address>]
 opensea listings actions --body <request.json> [--dry-run | --send [--yes --expect-plan <digest>] [--wallet-provider <provider>] [--rpc-url <url>] [--allow-unlimited-approval]]
 opensea listings fulfillment-actions --body <request.json> [--dry-run | --send ...]
-opensea listings sweep --collection <slug> --max-items <n> --max-price-per-item <wei> --buyer <address> --payment-chain <chain> --payment-token <address> [--recipient <address>] [--dry-run | --send ...]
+opensea listings sweep --collection <slug> --max-items <n> --max-price-per-item <amount> --buyer <address> --payment-chain <chain> --payment-token <address> [--recipient <address>] [--dry-run | --send ...]
 opensea listings cross-chain-fulfill --hashes <h1,h2> --listing-chain <chain> --protocol-address <address> --fulfiller <address> --payment-chain <chain> --payment-token <address> [--recipient <address>] [--dry-run | --send ...]
+opensea listings cross-chain-fulfill --body <request.json>
 opensea listings post <chain> --body <signed-order.json> [--protocol seaport]
 opensea listings fulfillment-data --body <request.json>
 ```
 
+Use `cross-chain-fulfill --body` to send API-shaped JSON when listings need separate `chain` or `protocol_address` values, or to pass a fulfiller address without CLI chain-specific formatting. The request contains `listings` (each with `hash`, `chain`, and `protocol_address`), `fulfiller.address`, `payment` (`chain` and `token_address`), and optional `recipient` (nullable). The API validates supported combinations. `--body` only prints unsigned transactions and cannot be combined with request flags, `--dry-run`, or `--send`.
+
+For a sweep paid in the listing currency, pass `--max-price-per-item` as a positive decimal token amount: use `0.05` for 0.05 ETH, not `50000000000000000` wei. This filters per-item listing prices, not total spend. If the funding token or chain differs from the listing currency, do not rely on the flag to cap the amount debited in the funding token. Review the quoted payment and fees before signing; use `--dry-run` for routes the CLI can execute.
+
 ## Offers
 
 ```bash
-opensea offers all <collection> [--limit <n>] [--next <cursor>]
+opensea offers all <collection> [--limit <n>] [--next <cursor>] [--maker <address>]
 opensea offers collection <collection> [--limit <n>] [--next <cursor>]
 opensea offers by-nft <collection> <token-id> [--limit <n>] [--next <cursor>] [--contract-address <address>]
 opensea offers best-for-nft <collection> <token-id> [--contract-address <address>]
@@ -274,9 +303,13 @@ opensea offers post-criteria --body <signed-criteria-offer.json>
 opensea offers fulfillment-data --body <request.json>
 ```
 
+The paginated `listings all`, `listings best`, `offers all`, `offers collection`, `offers by-nft`, and `offers traits` commands accept `--limit` from 1 to 200 (default 20). `offers collection` returns collection-wide offers; use `offers all` to include item and trait offers. `offers traits <collection> --mode NUMERIC` discovers all numeric trait offers without specifying a trait; `STRING` and `MULTI` work the same way for their categories.
+
 `--contract-address` on `listings best-for-nft`, `offers by-nft` and `offers best-for-nft` names the token's contract. Pass it for a collection that spans several contracts, where the same token ID can exist on more than one of them; without it the API can return a different contract's token.
 
 `listings post`, `offers post` and `offers post-criteria` submit an order you already signed. They do not build or sign anything: they send the JSON file as the request body and print the API response. `offers build` returns the unsigned parameters for a collection or trait offer; sign them yourself and submit the result with `offers post-criteria`.
+
+`fulfillment-actions` takes API-shaped JSON: `listing` or `offer` (with `hash`, `chain`, and `protocol_address`) and `fulfiller.address`. Both accept `consideration` (`asset_contract_address` and `token_id`), integer `units_to_fill`, and `include_optional_creator_fees`. Only listing fulfillment accepts `recipient`. An API key is sufficient to build the steps.
 
 ## Orders
 
@@ -308,7 +341,9 @@ Both refuse, before anything is signed:
 
 The API builds every ERC-20 approval for max uint256 and emits one only when the wallet's allowance does not cover the order. `--send` and `--dry-run` lower it to exactly what the plan spends in that token: an offer's amount plus every buy's payment, or for `cross-chain-fulfill` the listings' own price in the payment token (refused when it cannot be loaded). That still raises the allowance and never lowers what other open orders rely on. Both refuse an approval for a token the plan does not spend. `--allow-unlimited-approval` sends the API's approval unchanged. `--rpc-url` (or the wallet's own RPC URL) makes `--send` wait for each transaction to confirm before sending the next.
 
-The action commands work on EVM chains and Solana. On Solana, keep base58 address casing, use `svm_order.id` as the order identifier, and pass the order's returned protocol address through unchanged.
+Listing and offer fulfillment only run steps for the requested side of the trade, and won't run an approval-only response. The recipient shown in the plan comes from the request; it is not verified from Seaport calldata. Check the actual recipient and amounts before sending. For cross-chain fulfillment, the CLI only sends Seaport calls and payment-token approvals, not bridge or swap routes.
+
+The API can build action steps on EVM chains and Solana, but `--dry-run` and `--send` handle EVM only. On Solana, keep base58 address casing, use `svm_order.id` as the order identifier, and pass the order's returned protocol address through unchanged.
 
 ## Drops
 
@@ -317,8 +352,8 @@ opensea drops list [--type <type>] [--chains <chains>] [--limit <n>] [--next <cu
 opensea drops get <slug>
 opensea drops items <slug> [--limit <n>] [--next <cursor>]
 opensea drops eligibility <slug>
-opensea drops mint <slug> --minter <address> [--quantity <n>] [--token-id <id>] [--skip-balance-check] [--send] [--wallet-provider <provider>]
-opensea drops cross-chain-mint <slug> --payer <address> --minter <address> --payment-chain <chain> --payment-token <address> [--quantity <n>] [--token-id <id>]
+opensea drops mint <slug> --minter <address> [--quantity <n>] [--token-id <id>] [--expected-stage-uuid <uuid>] [--max-mint-price <wei>] [--skip-balance-check] [--send] [--wallet-provider <provider>]
+opensea drops cross-chain-mint <slug> --payer <address> --minter <address> --payment-chain <chain> --payment-token <address> [--quantity <n>] [--token-id <id>] [--expected-stage-uuid <uuid>] [--max-mint-price <wei>]
 ```
 
 `items` lists the drop's saved items, including a draft's, and needs a wallet
@@ -333,6 +368,8 @@ receives the tokens either way. The API refuses with a 422 when the minter
 cannot cover the price and gas. `--skip-balance-check` builds the same
 transaction anyway, for a wallet you will fund before submitting; an
 underfunded transaction then fails when submitted.
+
+Both mint commands accept `--expected-stage-uuid` to require the intended stage and `--max-mint-price` to cap the total mint price in the drop chain's native-token wei, excluding gas and cross-chain fees. The API returns 409 if either condition is violated.
 
 `cross-chain-mint` returns ordered transactions plus `receipt_request`. Submit
 the transactions in order, save `receipt_request` unchanged to a JSON file, and
@@ -365,6 +402,13 @@ on `failed` or a timeout.
 These need a wallet token with `write:drops` (`opensea auth login`).
 
 ```bash
+opensea drops save-edits <slug> --body <path>
+opensea drops create-allowlist-upload <slug>
+opensea drops validate-allowlist <slug> --body <path>
+opensea drops save-prereveal-item <slug> --body <path>
+opensea drops save-item <slug> --body <path>
+opensea drops update-self-mint-item <slug> <token_id> --body <path>
+opensea drops update-item <slug> <token_id> --body <path>
 opensea drops publish <slug> [--send] [--wallet-provider <provider>]
 opensea drops unpublish <slug> [--send] [--wallet-provider <provider>]
 opensea drops upload-metadata-ipfs <slug> [--wait] [--interval <seconds>] [--wait-timeout <seconds>]
@@ -375,6 +419,11 @@ opensea drops upload-items <slug> <dir> [--manifest <path>] [--concurrency <n>]
 opensea drops create-item-media-upload <slug> --body <path> [--upload-batch-id <uuid>]
 opensea drops save-item-media-batch <slug> (--body <path> | --upload-batch-id <uuid> --dir <path>)
 ```
+
+`save-edits` saves a draft, not the live drop. Its `stages` array replaces the
+entire stage set rather than merging: include every stage to retain, using its
+existing UUID exactly as returned by the API. Omitting a stage deletes it from
+the draft. Publish separately to apply the draft onchain.
 
 `publish` and `unpublish` print a ready-to-sign transaction. With `--send`
 they sign and send it with the configured EVM wallet and print the hash. The
@@ -436,6 +485,14 @@ context with `upload-file`, then run `save-item-media-batch` with a body of
 opensea transactions receipt --request <receipt-request.json>
 ```
 
+## Asset transfers
+
+```bash
+opensea assets transfer --body <request.json>
+```
+
+Use a JSON object with `from_address`, `to_address`, and `assets`. Each asset requires `chain`, `contract`, `token_id`, and `quantity`; quantities are strings in raw units (`"1"` for ERC-721). The command uses an API key and prints ordered unsigned `steps`, which may include approvals. It does not sign or submit them.
+
 ## Events
 
 ```bash
@@ -445,9 +502,36 @@ opensea events by-collection <slug> [--event-type <type>] [--after <timestamp>] 
 opensea events by-nft <chain> <contract> <token-id> [--event-type <type>] [--after <timestamp>] [--before <timestamp>] [--limit <n>] [--next <cursor>]
 ```
 
+`--event-type` accepts a comma-separated list, for example `sale,transfer`. Collection events also accept `--traits` with a JSON array of trait filters.
+
 Event types: `sale`, `transfer`, `mint`, `listing`, `offer`, `trait_offer`, `collection_offer` ([details](events.md))
 
 `by-account --collection` takes a collection slug and returns a 404 for an unknown slug. Sale events include `marketplace` (for example `opensea` or `blur`).
+
+## Chains
+
+```bash
+opensea chains list
+```
+
+## Tools
+
+```bash
+opensea tools list [--sort-by <sort>] [--type <type>] [--source <source>] [--limit <n>] [--next <cursor>]
+opensea tools search [--query <text>] [--registry-chain <chain>] [--tags <tags>] [--access-type <type>] [--creator <address>] [--source <source>] [--collection <slug>] [--include-details <bool>] [--sort-by <sort>] [--limit <n>] [--next <cursor>]
+opensea tools get <registry_chain> <registry_addr> <tool_id>
+opensea tools activity <registry_chain> <registry_addr> <tool_id> [--include-creator-payments] [--limit <n>] [--offset <offset>]
+opensea tools report-usage --request <file>
+opensea tools saved list [--toolkit-name <name>] [--limit <n>] [--next <cursor>]
+opensea tools saved save <registry_chain> <registry_addr> <tool_id> [--toolkit-name <name>]
+opensea tools saved remove <registry_chain> <registry_addr> <tool_id> [--toolkit-name <name>]
+```
+
+Saved-tool commands require wallet authentication: listing uses `read:tools`;
+saving and removing use `write:tools`. Tool activity uses offset pagination,
+while tool and saved-tool lists use `--next` cursors. Programmatic callers can
+use `client.tools.listSaved`, `client.tools.save`, and `client.tools.removeSaved`
+with the API's snake_case query and request fields.
 
 ## Search
 
@@ -455,7 +539,7 @@ Event types: `sale`, `transfer`, `mint`, `listing`, `offer`, `trait_offer`, `col
 opensea search <query> [--types <types>] [--chains <chains>] [--limit <n>]
 ```
 
-`--types` values (comma-separated): `collection`, `nft`, `token`, `account`
+`--types` values (comma-separated): `collection`, `nft`, `token`, `account`. The API defaults to `collection,token` when omitted. `--limit` defaults to 20 and has a maximum of 50.
 
 ## Tokens
 
@@ -464,16 +548,31 @@ opensea tokens trending [--chains <chains>] [--sort-by <field>] [--sort-directio
 opensea tokens top [--chains <chains>] [--sort-by <field>] [--sort-direction <asc|desc>] [--limit <n>] [--next <cursor>]
 opensea tokens get <chain> <address>
 opensea tokens payment-token <chain> <address>
+opensea tokens batch --body <path>
+opensea tokens price-history <chain> <address> --start-time <iso8601> [--end-time <iso8601>] [--bucket-size <size>]
+opensea tokens ohlcv <chain> <address> --start-time <iso8601> --bucket-size <size> [--end-time <iso8601>] [--fill-time-window]
+opensea tokens activity <chain> <address> [--limit <n>] [--next <cursor>]
 opensea tokens activity-stats <chain> <address> [--windows <windows>]
+opensea tokens account-activity <address> [--chains <chains>] [--tokens <tokens>] [--type <types>] [--limit <n>] [--next <cursor>]
+opensea tokens holders <chain> <address> [--limit <n>] [--next <cursor>] [--sort-by <field>] [--sort-direction <asc|desc>]
+opensea tokens liquidity-pools <chain> <address> [--limit <n>]
+opensea token-groups list [--limit <n>] [--next <cursor>]
+opensea token-groups get <slug>
 ```
 
-`--windows` takes a comma-separated list of `5m`, `1h`, `4h` and `24h`.
+Account token activity accepts a `--limit` from 1 to 50.
+
+`tokens batch` expects a JSON object with a `contracts` array of `{ "chain": "ethereum", "address": "0x..." }` objects. Tokens not found by the API are silently omitted from the result.
+
+The holders command accepts sorting flags, but the public API spec does not document them; their server behavior is unverified.
+
+`--windows` takes a comma-separated list of `5m`, `1h`, `4h` and `24h`, with no spaces and at most 32 characters.
 Without it, the API returns every available materialized window.
 
 ## Trader rankings
 
 ```bash
-opensea traders list [--timeframe <one_day|seven_days|thirty_days>] [--limit <n>] [--next <cursor>]
+opensea traders list [--timeframe <one_day|seven_days|thirty_days>] [--limit <1-100>] [--next <cursor>]
 ```
 
 Ranks the top 200 public OpenSea accounts by token P&L from OpenSea trades.
@@ -484,9 +583,20 @@ are no longer public. Follow the returned `next` cursor while it is present.
 
 ```bash
 opensea profile shelves <address>
+opensea profile settings --body <json-file>
+opensea profile claim-username <username>
+opensea profile upload-image --body <json-file>
+opensea profile set-nft-pfp <contract_address> <token_id> <chain>
+opensea profile clear-nft-pfp
+opensea profile create-shelf --body <json-file>
+opensea profile reorder-shelves --body <json-file>
+opensea profile update-shelf <shelf_id> --body <json-file>
+opensea profile delete-shelf <shelf_id>
 ```
 
-`shelves` lists any wallet's profile shelves and needs only an API key.
+`shelves` lists any wallet's profile shelves and needs only an API key. The other
+commands require a wallet token with `write:profile`. JSON files use the API's
+request fields; image uploads return an upload context, not an uploaded image.
 
 ## Signals
 
@@ -521,10 +631,13 @@ or owned by another account. Signals cannot be edited.
 ## Swaps
 
 ```bash
+opensea swaps multi-asset-quote --request <file>
 opensea swaps quote --from-chain <chain> --from-address <address> --to-chain <chain> --to-address <address> --quantity <quantity> --address <address> [--slippage-bps <bps>] [--recipient <recipient>] [--out <file>]
 opensea swaps execute --quote <file> [--max-age <seconds>] [--wallet-provider <provider>] [--dry-run]
 opensea swaps execute --from-chain <chain> --from-address <address> --to-chain <chain> --to-address <address> --quantity <quantity> [--slippage-bps <bps>] [--recipient <recipient>] [--wallet-provider <provider>] [--dry-run]
 ```
+
+`multi-asset-quote` posts a JSON request with `address`, `from_assets`, and `to_assets` to obtain unsigned transactions. Each asset requires `chain`, `contract`, and `amount` in smallest units; use `"0"` for a market-rate output amount. Optional request fields include `slippage_bps`, `recipient`, `transaction_format`, `single_transaction_only`, Solana compute and tip controls, and `swap_provider`. The command does not sign or submit the transactions. Inspect the returned terms and obtain explicit approval before signing or submitting them.
 
 Quote options also include:
 
@@ -572,10 +685,45 @@ from a quote shown earlier.
 ## Accounts
 
 ```bash
-opensea accounts get <address> [--include wallets]
+opensea accounts get <address_or_username> [--include wallets]
+opensea accounts resolve <identifier>
+opensea accounts tokens <address> [--chains <chains>] [--limit <n>] [--sort-by <field>] [--sort-direction <asc|desc>] [--next <cursor>] [--no-spam-filter]
+opensea accounts relationship <address_or_username>
+opensea accounts followers <address_or_username> [--limit <n>] [--next <cursor>]
+opensea accounts following <address_or_username> [--limit <n>] [--next <cursor>]
+opensea accounts follow <address_or_username>
+opensea accounts unfollow <address_or_username>
+opensea accounts watch <address_or_username>
+opensea accounts unwatch <address_or_username>
+opensea accounts token-watchlist <address>
+opensea accounts perpetual-watchlist <address>
+opensea accounts watchlist-add --body <path>
+opensea accounts watchlist-remove --body <path>
 opensea accounts portfolio <address> [--timeframe <HOUR|DAY|WEEK|MONTH>] [--chains <chains>]
+opensea accounts portfolio-history <address> [--timeframe <HOUR|DAY|WEEK|MONTH>]
+opensea accounts offers <address> [--after <cursor>] [--limit <n>] [--collection-slugs <slugs>] [--chains <chains>] [--sort-by <field>] [--sort-direction <asc|desc>]
+opensea accounts offers-received <address> [--after <cursor>] [--limit <n>] [--collection-slugs <slugs>] [--chains <chains>] [--sort-by <field>] [--sort-direction <asc|desc>]
+opensea accounts listings <address> [--after <cursor>] [--limit <n>] [--collection-slugs <slugs>] [--chains <chains>] [--sort-by <field>] [--sort-direction <asc|desc>]
+opensea accounts favorites <address> [--after <cursor>] [--limit <n>] [--chains <chains>] [--sort-by <field>] [--sort-direction <asc|desc>]
+opensea accounts collections <address> [--after <cursor>] [--limit <n>] [--chains <chains>]
+opensea accounts pnl <address>
+opensea accounts closed-positions <address> [--sort-by <field>] [--limit <n>] [--next <cursor>]
+opensea accounts token-transfers <address> --contract-address <address> --chain <chain> [--limit <n>] [--next <cursor>]
+opensea accounts pack-rips <address> [--outcome <all|sold_back|not_sold_back>] [--category <categories>] [--limit <n>] [--next <cursor>]
 opensea accounts nft-positions <address> [--state <OPEN|CLOSED>] [--chains <chains>] [--sort-by <field>] [--limit <n>] [--next <cursor>]
 ```
+
+Account offers, received offers, listings, favorites, and collections use `--after` for the next page. Chain and collection-slug filters are comma-separated. Offers and listings sort by `START_TIME` or `END_TIME`; received offers sort by `START_TIME` or `TOP_ASSET_OFFER`. Favorites sort by `CREATED_DATE`, `PRICE`, `RARITY`, `LISTING_CREATED_DATE`, or `LAST_SALE` and require a wallet token with `read:favorites`.
+
+Pack rip history requires `read:packs` and an address belonging to the authenticated account. Categories are comma-separated (up to 10); limits are 1–50, default 50. Keep filters unchanged across pages.
+
+The `wallets` expansion contains only public registered wallets. It is omitted by default and may be empty when requested. Do not cache expanded responses because wallet visibility can change. `resolve` accepts an ENS name, OpenSea username, or wallet address.
+
+For account tokens, `--chains` accepts comma-separated chain identifiers. Sort fields are `usd_value`, `market_cap`, `one_day_volume`, `price`, `one_day_price_change`, and `seven_day_price_change`.
+
+Social reads require `read:social`, and follow and watch changes require `write:social`. Followers and following accept limits from 1 to 100; `--next` passes the cursor returned by the previous page.
+
+Watchlist reads require a wallet token with `read:favorites`; writes require `write:favorites`. `--body` reads a JSON `WatchlistRequest`, for example `{"type":"COLLECTION","slug":"mfers"}`.
 
 NFT positions require an API key and a wallet identity token from
 `opensea login`. The requested wallet can differ from the signed-in wallet
@@ -601,8 +749,8 @@ opensea agent remove <identifier>
 opensea agent declare
 opensea agent withdraw
 opensea agent propose <identifier> --role AGENT|OWNER
-opensea agent confirm <identifier> --role AGENT|OWNER
-opensea agent revoke <identifier> --role AGENT|OWNER
+opensea agent confirm [identifier] [--account-id <id>] --role AGENT|OWNER
+opensea agent revoke [identifier] [--account-id <id>] --role AGENT|OWNER
 
 opensea agent list
 opensea agent profile <address_or_username>

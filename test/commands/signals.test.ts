@@ -100,6 +100,42 @@ describe("signalsCommand", () => {
     expect(ctx.mockClient.get).not.toHaveBeenCalled()
   })
 
+  it.each([
+    [],
+    ["--chain", "base"],
+    ["--contract", "0xc"],
+    ["--token-id", "1"],
+    ["--collection", "cats", "--chain", "base", "--contract", "0xc"],
+    ["--collection", "cats", "--token-id", "1"],
+  ])("rejects invalid subjects for list and create: %j", async (...subject) => {
+    for (const action of ["list", "create"]) {
+      const cmd = signalsCommand(ctx.getClient, ctx.getFormat)
+      const args =
+        action === "create"
+          ? [action, "--text", "gm", ...subject]
+          : [action, ...subject]
+      await expect(cmd.parseAsync(args, { from: "user" })).rejects.toThrow(
+        "Specify --collection",
+      )
+    }
+    expect(ctx.mockClient.get).not.toHaveBeenCalled()
+    expect(ctx.mockClient.post).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    "0",
+    "101",
+    "-1",
+  ])("rejects out-of-range list limit %s", async limit => {
+    const cmd = signalsCommand(ctx.getClient, ctx.getFormat)
+    await expect(
+      cmd.parseAsync(["list", "--collection", "cats", "--limit", limit], {
+        from: "user",
+      }),
+    ).rejects.toThrow("--limit must be between 1 and 100")
+    expect(ctx.mockClient.get).not.toHaveBeenCalled()
+  })
+
   it("create posts the text, author and subject and prints the signal ID", async () => {
     ctx.mockClient.post.mockResolvedValue({ signal_id: "sig_v1_new" })
 

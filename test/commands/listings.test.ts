@@ -40,6 +40,88 @@ describe("listingsCommand", () => {
     expect(subcommands).toContain("fulfillment-actions")
   })
 
+  it.each([
+    "0",
+    "-1",
+    "51",
+    "1.5",
+    "abc",
+  ])("rejects sweep max-items %s before making a request", async value => {
+    await expect(
+      listingsCommand(ctx.getClient, ctx.getFormat).parseAsync(
+        [
+          "sweep",
+          "--collection",
+          "cats",
+          "--max-items",
+          value,
+          "--max-price-per-item",
+          "1",
+          "--buyer",
+          "0x1",
+          "--payment-chain",
+          "base",
+          "--payment-token",
+          "0x0",
+        ],
+        { from: "user" },
+      ),
+    ).rejects.toThrow("--max-items")
+    expect(ctx.mockClient.post).not.toHaveBeenCalled()
+  })
+
+  it.each([1, 50])("forwards sweep max-items boundary %i", async value => {
+    ctx.mockClient.post.mockResolvedValue({ steps: [] })
+    await listingsCommand(ctx.getClient, ctx.getFormat).parseAsync(
+      [
+        "sweep",
+        "--collection",
+        "cats",
+        "--max-items",
+        String(value),
+        "--max-price-per-item",
+        "1",
+        "--buyer",
+        "0x1",
+        "--payment-chain",
+        "base",
+        "--payment-token",
+        "0x0",
+      ],
+      { from: "user" },
+    )
+    expect(ctx.mockClient.post).toHaveBeenCalledWith(
+      "/api/v2/listings/sweep",
+      expect.objectContaining({ max_items: value }),
+    )
+  })
+
+  it.each([
+    "all",
+    "best",
+  ])("validates pagination bounds for %s", async subcommand => {
+    ctx.mockClient.get.mockResolvedValue({ listings: [] })
+    for (const limit of ["0", "201"]) {
+      const cmd = listingsCommand(ctx.getClient, ctx.getFormat)
+      await expect(
+        cmd.parseAsync([subcommand, "cool-cats", "--limit", limit], {
+          from: "user",
+        }),
+      ).rejects.toThrow("--limit must be between 1 and 200")
+      expect(ctx.mockClient.get).not.toHaveBeenCalled()
+    }
+    for (const limit of ["1", "200"]) {
+      const cmd = listingsCommand(ctx.getClient, ctx.getFormat)
+      await cmd.parseAsync([subcommand, "cool-cats", "--limit", limit], {
+        from: "user",
+      })
+      expect(ctx.mockClient.get).toHaveBeenLastCalledWith(
+        expect.any(String),
+        expect.objectContaining({ limit: Number(limit) }),
+      )
+    }
+  })
+
   it("all subcommand fetches all listings", async () => {
     ctx.mockClient.get.mockResolvedValue({ listings: [] })
 
@@ -173,6 +255,79 @@ describe("listingsCommand", () => {
         },
       },
     )
+  })
+
+  it("cross-chain-fulfill --body builds but does not execute a full wire request", async () => {
+    const body = {
+      listings: [
+        {
+          chain: "ethereum",
+          hash: "0xabc",
+          protocol_address: "0xFirstProtocol",
+        },
+        { chain: "base", hash: "0xdef", protocol_address: "0xOtherProtocol" },
+      ],
+      fulfiller: { address: "Base58BuyerAddress" },
+      payment: { chain: "solana", token_address: "CaseSensitiveMint" },
+      recipient: null,
+    }
+    const response = {
+      transactions: [
+        {
+          chain: "solana",
+          data: "summary",
+          svm: { from: "Base58BuyerAddress", instructions: [] },
+        },
+      ],
+    }
+    ctx.mockClient.post.mockResolvedValueOnce(response)
+    const file = writeTempJson(body)
+    try {
+      await listingsCommand(ctx.getClient, ctx.getFormat).parseAsync(
+        ["cross-chain-fulfill", "--body", file],
+        { from: "user" },
+      )
+      expect(ctx.mockClient.post).toHaveBeenCalledExactlyOnceWith(
+        "/api/v2/listings/cross_chain_fulfillment_data",
+        body,
+      )
+      expect(ctx.mockClient.get).not.toHaveBeenCalled()
+      expect(JSON.parse(String(ctx.consoleSpy.mock.calls[0][0]))).toEqual(
+        response,
+      )
+    } finally {
+      rmSync(join(file, ".."), { recursive: true, force: true })
+    }
+  })
+
+  it.each([
+    ["--send"],
+    ["--dry-run"],
+    ["--hashes", "0xabc"],
+    ["--recipient", "other"],
+  ])("rejects --body with %s before posting", async (...flags) => {
+    const cmd = listingsCommand(ctx.getClient, ctx.getFormat)
+    cmd.commands
+      .find(c => c.name() === "cross-chain-fulfill")
+      ?.exitOverride()
+      .configureOutput({ writeErr: () => {} })
+    await expect(
+      cmd.parseAsync(
+        ["cross-chain-fulfill", "--body", "unused.json", ...flags],
+        { from: "user" },
+      ),
+    ).rejects.toThrow("cannot be used with option")
+    expect(ctx.mockClient.post).not.toHaveBeenCalled()
+  })
+
+  it("requires the convenience flags when --body is absent", async () => {
+    await expect(
+      listingsCommand(ctx.getClient, ctx.getFormat).parseAsync(
+        ["cross-chain-fulfill", "--hashes", "0xabc"],
+        { from: "user" },
+      ),
+    ).rejects.toThrow("Pass --body <path> or all of --hashes")
+    expect(ctx.mockClient.post).not.toHaveBeenCalled()
   })
 
   it("cross-chain-fulfill supports multiple hashes", async () => {

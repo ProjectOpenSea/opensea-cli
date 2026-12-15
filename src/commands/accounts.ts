@@ -8,8 +8,10 @@ import {
   pathSegment,
   readJsonBodyOption,
   requireChainOption,
+  splitCommaSeparatedOption,
 } from "../parse.js"
 import type {
+  AccountPackRipsQuery,
   FavoriteResponse,
   NftPositionsOptions,
   NftPositionsQuery,
@@ -26,9 +28,12 @@ export function accountsCommand(
 
   cmd
     .command("get")
-    .description("Get an account by address")
-    .argument("<address>", "Wallet address")
-    .option("--include <fields>", "Expand public account fields (wallets)")
+    .description("Get an account by address or username")
+    .argument("<address>", "Wallet address or OpenSea username")
+    .option(
+      "--include <fields>",
+      "Expand public account fields (wallets); do not cache expanded responses",
+    )
     .action(async (address: string, options: { include?: string }) => {
       const client = getClient()
       await outputGet(
@@ -86,7 +91,7 @@ export function accountsCommand(
     .option("--limit <limit>", "Number of results", "20")
     .option(
       "--sort-by <field>",
-      "Sort by field (USD_VALUE, MARKET_CAP, ONE_DAY_VOLUME, PRICE, ONE_DAY_PRICE_CHANGE, SEVEN_DAY_PRICE_CHANGE)",
+      "Sort by field (usd_value, market_cap, one_day_volume, price, one_day_price_change, seven_day_price_change)",
     )
     .option("--sort-direction <dir>", "Sort direction (asc, desc)")
     .option("--next <cursor>", "Pagination cursor")
@@ -109,7 +114,10 @@ export function accountsCommand(
           getFormat(),
           `/api/v2/account/${pathSegment(address)}/tokens`,
           {
-            chains: options.chains,
+            chains: options.chains
+              ?.split(",")
+              .map(value => value.trim())
+              .filter(Boolean),
             limit: parseIntOption(options.limit, "--limit"),
             sort_by: options.sortBy as TokenBalanceSortBy | undefined,
             sort_direction: options.sortDirection,
@@ -157,7 +165,10 @@ export function accountsCommand(
           client,
           getFormat(),
           `/api/v2/account/${pathSegment(address)}/portfolio`,
-          { timeframe: options.timeframe, chains: options.chains },
+          {
+            timeframe: options.timeframe,
+            chains: splitCommaSeparatedOption(options.chains),
+          },
         )
       },
     )
@@ -188,8 +199,18 @@ export function accountsCommand(
       "Comma-separated collection slugs to filter by",
     )
     .option("--chains <chains>", "Comma-separated chains to filter by")
-    .option("--sort-by <field>", "Sort by field")
-    .option("--sort-direction <dir>", "Sort direction (asc, desc)")
+    .addOption(
+      new Option("--sort-by <field>", "Sort by field").choices([
+        "START_TIME",
+        "END_TIME",
+      ]),
+    )
+    .addOption(
+      new Option("--sort-direction <dir>", "Sort direction").choices([
+        "asc",
+        "desc",
+      ]),
+    )
     .action(
       async (
         address: string,
@@ -210,8 +231,14 @@ export function accountsCommand(
           {
             after: options.after,
             limit: parseIntOption(options.limit, "--limit"),
-            collection_slugs: options.collectionSlugs,
-            chains: options.chains,
+            collection_slugs: options.collectionSlugs
+              ?.split(",")
+              .map(value => value.trim())
+              .filter(Boolean),
+            chains: options.chains
+              ?.split(",")
+              .map(value => value.trim())
+              .filter(Boolean),
             sort_by: options.sortBy,
             sort_direction: options.sortDirection,
           },
@@ -230,8 +257,18 @@ export function accountsCommand(
       "Comma-separated collection slugs to filter by",
     )
     .option("--chains <chains>", "Comma-separated chains to filter by")
-    .option("--sort-by <field>", "Sort by field")
-    .option("--sort-direction <dir>", "Sort direction (asc, desc)")
+    .addOption(
+      new Option("--sort-by <field>", "Sort by field").choices([
+        "START_TIME",
+        "TOP_ASSET_OFFER",
+      ]),
+    )
+    .addOption(
+      new Option("--sort-direction <dir>", "Sort direction").choices([
+        "asc",
+        "desc",
+      ]),
+    )
     .action(
       async (
         address: string,
@@ -252,8 +289,14 @@ export function accountsCommand(
           {
             after: options.after,
             limit: parseIntOption(options.limit, "--limit"),
-            collection_slugs: options.collectionSlugs,
-            chains: options.chains,
+            collection_slugs: options.collectionSlugs
+              ?.split(",")
+              .map(value => value.trim())
+              .filter(Boolean),
+            chains: options.chains
+              ?.split(",")
+              .map(value => value.trim())
+              .filter(Boolean),
             sort_by: options.sortBy,
             sort_direction: options.sortDirection,
           },
@@ -272,8 +315,18 @@ export function accountsCommand(
       "Comma-separated collection slugs to filter by",
     )
     .option("--chains <chains>", "Comma-separated chains to filter by")
-    .option("--sort-by <field>", "Sort by field")
-    .option("--sort-direction <dir>", "Sort direction (asc, desc)")
+    .addOption(
+      new Option("--sort-by <field>", "Sort by field").choices([
+        "START_TIME",
+        "END_TIME",
+      ]),
+    )
+    .addOption(
+      new Option("--sort-direction <dir>", "Sort direction").choices([
+        "asc",
+        "desc",
+      ]),
+    )
     .action(
       async (
         address: string,
@@ -294,8 +347,14 @@ export function accountsCommand(
           {
             after: options.after,
             limit: parseIntOption(options.limit, "--limit"),
-            collection_slugs: options.collectionSlugs,
-            chains: options.chains,
+            collection_slugs: options.collectionSlugs
+              ?.split(",")
+              .map(value => value.trim())
+              .filter(Boolean),
+            chains: options.chains
+              ?.split(",")
+              .map(value => value.trim())
+              .filter(Boolean),
             sort_by: options.sortBy,
             sort_direction: options.sortDirection,
           },
@@ -305,12 +364,25 @@ export function accountsCommand(
 
   cmd
     .command("favorites")
-    .description("Get items favorited by an account")
+    .description("Get items favorited by an account (requires read:favorites)")
     .argument("<address>", "Wallet address")
     .option("--after <cursor>", "Pagination cursor")
     .option("--limit <limit>", "Number of results", "20")
-    .option("--sort-by <field>", "Sort by field")
-    .option("--sort-direction <dir>", "Sort direction (asc, desc)")
+    .addOption(
+      new Option("--sort-by <field>", "Sort by field").choices([
+        "CREATED_DATE",
+        "PRICE",
+        "RARITY",
+        "LISTING_CREATED_DATE",
+        "LAST_SALE",
+      ]),
+    )
+    .addOption(
+      new Option("--sort-direction <dir>", "Sort direction").choices([
+        "asc",
+        "desc",
+      ]),
+    )
     .option("--chains <chains>", "Comma-separated chains to filter by")
     .action(
       async (
@@ -333,7 +405,7 @@ export function accountsCommand(
             limit: parseIntOption(options.limit, "--limit"),
             sort_by: options.sortBy,
             sort_direction: options.sortDirection,
-            chains: options.chains,
+            chains: splitCommaSeparatedOption(options.chains),
           },
         )
       },
@@ -363,7 +435,7 @@ export function accountsCommand(
           {
             after: options.after,
             limit: parseIntOption(options.limit, "--limit"),
-            chains: options.chains,
+            chains: splitCommaSeparatedOption(options.chains),
           },
         )
       },
@@ -381,6 +453,58 @@ export function accountsCommand(
         `/api/v2/account/${pathSegment(address)}/pnl`,
       )
     })
+
+  addPaginationOptions(
+    cmd
+      .command("pack-rips")
+      .description(
+        "Get pack rip history for an owned wallet (requires read:packs)",
+      )
+      .argument(
+        "<address>",
+        "Wallet address belonging to the authenticated account",
+      )
+      .addOption(
+        new Option(
+          "--outcome <outcome>",
+          "Filter by sell-back outcome",
+        ).choices(["all", "sold_back", "not_sold_back"]),
+      )
+      .option(
+        "--category <categories>",
+        "Comma-separated pack categories (maximum 10)",
+      ),
+    "Number of results (1-50)",
+    "50",
+  ).action(
+    async (
+      address: string,
+      options: {
+        outcome?: string
+        category?: string
+        limit: string
+        next?: string
+      },
+    ) => {
+      const limit = parseIntOption(options.limit, "--limit")
+      if (limit < 1 || limit > 50)
+        throw new Error("--limit must be between 1 and 50")
+      const category = options.category?.split(",").map(value => value.trim())
+      if (category && (category.length > 10 || category.some(value => !value)))
+        throw new Error("--category must contain 1 to 10 non-empty categories")
+      await outputGet(
+        getClient(),
+        getFormat(),
+        `/api/v2/account/${pathSegment(address)}/pack_rips`,
+        {
+          outcome: options.outcome,
+          category,
+          limit,
+          cursor: options.next,
+        } satisfies AccountPackRipsQuery,
+      )
+    },
+  )
 
   addPaginationOptions(
     cmd
@@ -519,13 +643,17 @@ export function accountsCommand(
       addressOrUsername: string,
       options: { limit: string; next?: string },
     ) => {
+      const limit = parseIntOption(options.limit, "--limit")
+      if (limit < 1 || limit > 100) {
+        throw new Error("--limit must be between 1 and 100")
+      }
       const client = getClient()
       await outputGet(
         client,
         getFormat(),
         `/api/v2/accounts/${pathSegment(addressOrUsername)}/followers`,
         {
-          limit: parseIntOption(options.limit, "--limit"),
+          limit,
           cursor: options.next,
         },
       )
@@ -542,13 +670,17 @@ export function accountsCommand(
       addressOrUsername: string,
       options: { limit: string; next?: string },
     ) => {
+      const limit = parseIntOption(options.limit, "--limit")
+      if (limit < 1 || limit > 100) {
+        throw new Error("--limit must be between 1 and 100")
+      }
       const client = getClient()
       await outputGet(
         client,
         getFormat(),
         `/api/v2/accounts/${pathSegment(addressOrUsername)}/following`,
         {
-          limit: parseIntOption(options.limit, "--limit"),
+          limit,
           cursor: options.next,
         },
       )

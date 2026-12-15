@@ -25,6 +25,7 @@ import {
   getSeaportAddress,
   getSignedZone,
 } from "@opensea/sdk"
+import type { SwapTransactionResponse } from "../types/index.js"
 import type { SignTypedDataRequest } from "../wallet/index.js"
 import { resolveChainId } from "../wallet/index.js"
 
@@ -759,14 +760,30 @@ export function planActionSteps(
      * when this is unset or its calldata cancels any other set of orders.
      */
     cancelledOrders?: readonly string[]
+    /** The fulfillment action (and its corresponding approvals) the command may run. */
+    fulfillmentAction?: "buyItemAction" | "acceptOfferAction"
   },
 ): PlannedStep[] {
   requireAccount(account)
   if (steps.length === 0) {
     throw new MarketplaceGuardError("The API returned no steps to run")
   }
-  return steps.map((step, index) => {
+  const fulfillmentAction = options?.fulfillmentAction
+  const approvalAction =
+    fulfillmentAction === "buyItemAction"
+      ? "paymentApprovalAction"
+      : "itemApprovalAction"
+  const plan = steps.map((step, index) => {
     const planned = planActionStep(step, index, account)
+    if (
+      fulfillmentAction !== undefined &&
+      planned.action !== fulfillmentAction &&
+      planned.action !== approvalAction
+    ) {
+      throw new MarketplaceGuardError(
+        `Refusing step ${index + 1} (${planned.action}): this request only accepts ${fulfillmentAction} and ${approvalAction}`,
+      )
+    }
     const expected = options?.chainId
     if (expected !== undefined && planned.chainId !== expected) {
       throw new MarketplaceGuardError(
@@ -792,6 +809,15 @@ export function planActionSteps(
     }
     return planned
   })
+  if (
+    fulfillmentAction !== undefined &&
+    !plan.some(step => step.action === fulfillmentAction)
+  ) {
+    throw new MarketplaceGuardError(
+      `Refusing to run approvals without a ${fulfillmentAction} step`,
+    )
+  }
+  return plan
 }
 
 function planActionStep(
@@ -869,6 +895,11 @@ function planActionStep(
       account,
     )
     if (approval && approves && approvalAction) {
+      if (approvalAction.asset === "payment" && approval.method !== "approve") {
+        throw new MarketplaceGuardError(
+          `Refusing ${label}: a payment approval must call approve(address,uint256)`,
+        )
+      }
       planned.approval = {
         ...approval,
         contract: approves,
@@ -1440,22 +1471,13 @@ export function checkCancelledOrders(
   return hashes
 }
 
-/** One transaction of a `cross_chain_fulfillment_data` response. */
-export interface SwapTransaction {
-  chain: string
-  to?: string | null
-  data: string
-  value?: string | null
-  svm?: unknown
-}
-
 /**
  * Turn a cross-chain fulfillment's transactions into checked steps. Each must
  * call Seaport, or approve the payment token for Seaport or an OpenSea
  * conduit. Transactions routed through a bridge or swap provider are refused.
  */
 export function planSwapTransactions(
-  transactions: readonly SwapTransaction[],
+  transactions: readonly SwapTransactionResponse[],
   account: string,
   paymentToken: string,
   options?: {
@@ -1494,8 +1516,18 @@ export function planSwapTransactions(
       )
     }
     const isApproval =
-      sameAddress(tx.to, paymentToken) && decodeApproval(tx.data) !== undefined
-    const value = weiString(tx.value, label)
+      sameAddress(tx.to, paymentToken) &&
+      decodeApproval(tx.data)?.method === "approve"
+    const value = weiString(tx.value ?? tx.value_hex, label)
+    if (
+      tx.value != null &&
+      tx.value_hex != null &&
+      value !== weiString(tx.value_hex, label)
+    ) {
+      throw new MarketplaceGuardError(
+        `Refusing ${label}: value and value_hex do not match`,
+      )
+    }
     const approval = checkTransaction(
       {
         label,
@@ -1515,6 +1547,9 @@ export function planSwapTransactions(
       to: tx.to,
       data: tx.data,
       value,
+      ...(typeof tx.gas_limit === "string" && /^[1-9]\d*$/.test(tx.gas_limit)
+        ? { gas: tx.gas_limit }
+        : {}),
       approval: approval
         ? { ...approval, contract: tx.to, asset: "payment" }
         : undefined,

@@ -13,6 +13,9 @@ import {
 } from "./saved-swap-quote.js"
 import { swapQuoteParams } from "./swap-quote.js"
 import type {
+  AccountNftListResponse,
+  AccountPackRipsQuery,
+  AccountPackRipsResponse,
   AccountQuery,
   AccountResolveResponse,
   AccountResponse,
@@ -23,19 +26,25 @@ import type {
   AgentRelationshipRemovalResponse,
   AgentRelationshipRole,
   ApiKeyInfoResponse,
-  AssetEvent,
+  AssetEventsResponse,
   AssetMetadataResponse,
   BatchCollectionsRequest,
   BatchNftsRequest,
   BatchTokensRequest,
   BuildOfferRequest,
   BuildOfferResponse,
+  CancelRequest,
+  CancelResponse,
   Chain,
   ChainListResponse,
+  ClaimAccountUsernameRequest,
+  ClaimAccountUsernameResponse,
+  ClearNftPfpResponse,
   ClosedPositionsResponse,
   CollectionBatchResponse,
   CollectionDetailedResponse,
   CollectionHoldersPaginatedResponse,
+  CollectionImageType,
   CollectionNftQuery,
   CollectionOfferAggregatesPaginatedResponse,
   CollectionOfferAggregatesQuery,
@@ -49,7 +58,7 @@ import type {
   CollectionStatsResponse,
   CollectionTransactionResponse,
   CollectionTransactionsResponse,
-  Contract,
+  ContractResponse,
   CreateCancelOrderActionsRequest,
   CreateCancelOrderActionsResponse,
   CreateListingActionsRequest,
@@ -60,23 +69,29 @@ import type {
   CreateOfferActionsResponse,
   CreateOfferFulfillmentActionsRequest,
   CreateOfferFulfillmentActionsResponse,
+  CreateProfileShelfRequest,
   CreateSignalRequest,
   CreatorFeeEnforcementStatusResponse,
   CriteriaOfferRequest,
   CrossChainDropMintRequest,
   CrossChainDropMintResponse,
+  CrossChainFulfillmentRequest,
   CrossChainFulfillmentResponse,
   DropDeployReceiptResponse,
   DropDeployRequest,
   DropDeployResponse,
   DropDetailedResponse,
+  DropEligibilityResponse,
+  DropItemResponse,
   DropItemsPaginatedResponse,
   DropMetadataUploadProgressResponse,
   DropMetadataUploadResponse,
+  DropMintRequest,
   DropMintResponse,
   DropPaginatedResponse,
   DropTransactionResponse,
   EventType,
+  FavoriteResponse,
   FloorPriceHistoryResponse,
   FulfillListingResponse,
   GetOrderResponse,
@@ -85,14 +100,21 @@ import type {
   HealthResult,
   Listing,
   ListingFulfillmentDataRequest,
+  ListingsResponse,
+  ModifyCollectionRequest,
+  ModifyCollectionResponse,
   NftAnalyticsResponse,
   NftBatchResponse,
-  NftDetailed,
+  NftListResponse,
+  NftPfpResponse,
   NftPositionsOptions,
   NftPositionsQuery,
   NftPositionsResponse,
+  NftRefreshResponse,
+  NftResponse,
   Offer,
   OfferFulfillmentDataRequest,
+  OffersResponse,
   OhlcvResponse,
   OpenSeaClientConfig,
   OrderDurationLimitsOrderType,
@@ -101,23 +123,46 @@ import type {
   PackPullsOptions,
   PackPullsResponse,
   PaymentToken,
+  PerpetualFuturePaginatedResponse,
   PortfolioHistoryResponse,
   PortfolioStatsResponse,
   PositionTokenTransfersResponse,
+  PrerevealDropItemResponse,
   PriceHistoryResponse,
   ProfileCollectionsResponse,
+  ProfileRelationshipResponse,
+  ProfileShelfActionResponse,
+  ProfileShelfResponse,
+  ProfileSocialMutationResponse,
   RegisteredToolResponse,
+  RemoveSavedToolQuery,
+  ReorderProfileShelvesRequest,
   RevertCollectionRaritySettingRequest,
+  SaveDropEditsRequest,
   SaveDropItemMediaBatchRequest,
   SaveDropItemMediaResponse,
+  SaveDropResponse,
+  SavedToolActionResponse,
+  SavedToolRequest,
+  SavedToolResponse,
+  SavedToolsPaginatedResponse,
+  SavedToolsQuery,
+  SavePrerevealDropItemRequest,
+  SaveSelfMintDropItemRequest,
   SearchAssetType,
   SearchResponse,
+  SelfMintDropItemResponse,
   SetCollectionPricingCurrencyResponse,
   SetCollectionRaritySettingRequest,
+  SetCollectionVisibilityRequest,
+  SetCollectionVisibilityResponse,
+  SetNftPfpRequest,
   SignalMutationResponse,
   SignalResponse,
   SignalsResponse,
   SignedOrderRequest,
+  SocialProfilePageResponse,
+  SocialProfileQuery,
   StandardizedNftFacetsResponse,
   StandardizedNftListResponse,
   SwapExecuteRequest,
@@ -126,7 +171,6 @@ import type {
   SwapQuoteResponse,
   SweepCollectionRequest,
   SweepCollectionResponse,
-  Token,
   TokenAccountActivityPaginatedResponse,
   TokenActivityStatsResponse,
   TokenActivityStatsWindow,
@@ -134,8 +178,12 @@ import type {
   TokenBalanceSortBy,
   TokenBatchResponse,
   TokenDetails,
+  TokenGroupPaginatedResponse,
+  TokenGroupResponse,
+  TokenGroupsQuery,
   TokenHoldersResponse,
   TokenLiquidityPoolsResponse,
+  TokenPaginatedResponse,
   TokenSwapActivityPaginatedResponse,
   ToolActivityPaginatedResponse,
   ToolListPaginatedResponse,
@@ -152,11 +200,26 @@ import type {
   TransactionReceiptResponse,
   TransferRequest,
   TransferResponse,
+  UpdateCollectionMetadataRequest,
+  UpdateCollectionMetadataResponse,
+  UpdateDropItemRequest,
+  UpdateProfileSettingsRequest,
+  UpdateProfileSettingsResponse,
+  UpdateProfileShelfRequest,
+  UpdateSelfMintDropItemRequest,
   UploadContext,
   UploadDropItemMediaRequest,
+  UploadProfileImageRequest,
+  ValidateDropAllowlistRequest,
+  ValidateDropAllowlistResponse,
   ValidateMetadataResponse,
+  WalletLinkNonceResponse,
+  WalletLinkRequest,
+  WalletLinkResponse,
   WalletPnlResponse,
+  WalletUnlinkResponse,
   WalletVisibilityResponse,
+  WatchlistRequest,
 } from "./types/index.js"
 import type {
   EvmWalletAdapter,
@@ -220,6 +283,7 @@ export class OpenSeaCLI {
   readonly orders: OrdersAPI
   readonly events: EventsAPI
   readonly accounts: AccountsAPI
+  readonly profile: ProfileAPI
   readonly agent: AgentAPI
   readonly tokens: TokensAPI
   readonly traders: TradersAPI
@@ -243,6 +307,7 @@ export class OpenSeaCLI {
     this.orders = new OrdersAPI(this.client)
     this.events = new EventsAPI(this.client)
     this.accounts = new AccountsAPI(this.client)
+    this.profile = new ProfileAPI(this.client)
     this.agent = new AgentAPI(this.client)
     this.tokens = new TokensAPI(this.client)
     this.traders = new TradersAPI(this.client)
@@ -288,7 +353,7 @@ export class CollectionsAPI {
     orderBy?: CollectionOrderBy
     creatorUsername?: string
     includeHidden?: boolean
-  }): Promise<{ collections: CollectionDetailedResponse[]; next?: string }> {
+  }): Promise<CollectionPaginatedResponse> {
     return this.client.get("/api/v2/collections", {
       chain: options?.chain,
       limit: options?.limit,
@@ -345,10 +410,10 @@ export class CollectionsAPI {
   }): Promise<TopPfpCollectionsResponse> {
     return this.client.get("/api/v2/pfp/top-collections", {
       limit: options.limit,
-      chains:
-        [options.chain, ...(options.chains ?? [])].filter(Boolean).join(",") ||
-        undefined,
-      categories: options.categories?.join(","),
+      chains: options.chain
+        ? [options.chain, ...(options.chains ?? [])]
+        : options.chains,
+      categories: options.categories,
       min_floor_price_usd: options.minFloorPriceUsd,
       max_floor_price_usd: options.maxFloorPriceUsd,
     })
@@ -363,7 +428,7 @@ export class CollectionsAPI {
   }): Promise<CollectionPaginatedResponse> {
     return this.client.get("/api/v2/collections/trending", {
       timeframe: options?.timeframe,
-      chains: options?.chains?.join(","),
+      chains: options?.chains,
       category: options?.category,
       limit: options?.limit,
       cursor: options?.next,
@@ -379,7 +444,7 @@ export class CollectionsAPI {
   }): Promise<CollectionPaginatedResponse> {
     return this.client.get("/api/v2/collections/top", {
       sort_by: options?.sortBy,
-      chains: options?.chains?.join(","),
+      chains: options?.chains,
       category: options?.category,
       limit: options?.limit,
       cursor: options?.next,
@@ -439,6 +504,43 @@ export class CollectionsAPI {
         timeframe: options?.timeframe,
         resolution: options?.resolution,
       },
+    )
+  }
+
+  async modify(
+    slug: string,
+    body: ModifyCollectionRequest,
+  ): Promise<ModifyCollectionResponse> {
+    return this.client.patch(`/api/v2/collections/${pathSegment(slug)}`, body)
+  }
+
+  async updateMetadata(
+    slug: string,
+    body: UpdateCollectionMetadataRequest,
+  ): Promise<UpdateCollectionMetadataResponse> {
+    return this.client.patch(
+      `/api/v2/collections/${pathSegment(slug)}/metadata`,
+      body,
+    )
+  }
+
+  async setVisibility(
+    slug: string,
+    body: SetCollectionVisibilityRequest,
+  ): Promise<SetCollectionVisibilityResponse> {
+    return this.client.patch(
+      `/api/v2/collections/${pathSegment(slug)}/visibility`,
+      body,
+    )
+  }
+
+  async createImageUpload(
+    slug: string,
+    imageType: CollectionImageType,
+    contentType: string,
+  ): Promise<UploadContext> {
+    return this.client.post(
+      `/api/v2/collections/${pathSegment(slug)}/images/${pathSegment(imageType)}?content_type=${encodeURIComponent(contentType)}`,
     )
   }
 
@@ -705,7 +807,7 @@ export class DropsAPI {
   }): Promise<DropPaginatedResponse> {
     return this.client.get("/api/v2/drops", {
       type: options?.type,
-      chains: options?.chains?.join(","),
+      chains: options?.chains,
       limit: options?.limit,
       cursor: options?.next,
     })
@@ -713,6 +815,71 @@ export class DropsAPI {
 
   async get(slug: string): Promise<DropDetailedResponse> {
     return this.client.get(`/api/v2/drops/${pathSegment(slug)}`)
+  }
+
+  async eligibility(slug: string): Promise<DropEligibilityResponse> {
+    return this.client.get(`/api/v2/drops/${pathSegment(slug)}/eligibility`)
+  }
+
+  /** Stages replace the complete draft set; include every stage to retain. */
+  async saveEdits(
+    slug: string,
+    request: SaveDropEditsRequest,
+  ): Promise<SaveDropResponse> {
+    return this.client.post(`/api/v2/drops/${pathSegment(slug)}`, request)
+  }
+
+  async createAllowlistUpload(slug: string): Promise<UploadContext> {
+    return this.client.post(`/api/v2/drops/${pathSegment(slug)}/allowlist`)
+  }
+
+  async validateAllowlist(
+    slug: string,
+    request: ValidateDropAllowlistRequest,
+  ): Promise<ValidateDropAllowlistResponse> {
+    return this.client.post(
+      `/api/v2/drops/${pathSegment(slug)}/allowlist/validate`,
+      request,
+    )
+  }
+
+  async savePrerevealItem(
+    slug: string,
+    request: SavePrerevealDropItemRequest,
+  ): Promise<PrerevealDropItemResponse> {
+    return this.client.post(
+      `/api/v2/drops/${pathSegment(slug)}/prereveal-item`,
+      request,
+    )
+  }
+
+  async saveItem(
+    slug: string,
+    request: SaveSelfMintDropItemRequest,
+  ): Promise<SelfMintDropItemResponse> {
+    return this.client.post(`/api/v2/drops/${pathSegment(slug)}/items`, request)
+  }
+
+  async updateSelfMintItem(
+    slug: string,
+    tokenId: string,
+    request: UpdateSelfMintDropItemRequest,
+  ): Promise<SelfMintDropItemResponse> {
+    return this.client.put(
+      `/api/v2/drops/${pathSegment(slug)}/items/${pathSegment(tokenId)}`,
+      request,
+    )
+  }
+
+  async updateItem(
+    slug: string,
+    tokenId: string,
+    request: UpdateDropItemRequest,
+  ): Promise<DropItemResponse> {
+    return this.client.patch(
+      `/api/v2/drops/${pathSegment(slug)}/items/${pathSegment(tokenId)}`,
+      request,
+    )
   }
 
   /** The drop's saved items, including a draft's, one page at a time. */
@@ -738,7 +905,9 @@ export class DropsAPI {
       minter: string
       quantity?: number
       tokenId?: string
-      skipBalanceCheck?: boolean
+      skipBalanceCheck?: DropMintRequest["skip_balance_check"]
+      expectedStageUuid?: DropMintRequest["expected_stage_uuid"]
+      maxMintPrice?: DropMintRequest["max_mint_price"]
     },
   ): Promise<DropMintResponse> {
     return this.client.post(`/api/v2/drops/${pathSegment(slug)}/mint`, {
@@ -747,6 +916,12 @@ export class DropsAPI {
       ...(options.tokenId !== undefined && { token_id: options.tokenId }),
       ...(options.skipBalanceCheck !== undefined && {
         skip_balance_check: options.skipBalanceCheck,
+      }),
+      ...(options.expectedStageUuid !== undefined && {
+        expected_stage_uuid: options.expectedStageUuid,
+      }),
+      ...(options.maxMintPrice !== undefined && {
+        max_mint_price: options.maxMintPrice,
       }),
     })
   }
@@ -1154,7 +1329,7 @@ class NFTsAPI {
     chain: Chain,
     address: string,
     identifier: string,
-  ): Promise<{ nft: NftDetailed }> {
+  ): Promise<NftResponse> {
     return this.client.get(
       `/api/v2/chain/${pathSegment(chain)}/contract/${pathSegment(address)}/nfts/${pathSegment(identifier)}`,
     )
@@ -1176,7 +1351,7 @@ class NFTsAPI {
       sortDirection?: CollectionNftQuery["sort_direction"]
       numericTraits?: CollectionNftQuery["numeric_traits"]
     },
-  ): Promise<{ nfts: NftDetailed[]; next?: string }> {
+  ): Promise<NftListResponse> {
     return this.client.get(`/api/v2/collection/${pathSegment(slug)}/nfts`, {
       limit: options?.limit,
       next: options?.next,
@@ -1197,7 +1372,7 @@ class NFTsAPI {
     chain: Chain,
     address: string,
     options?: { limit?: number; next?: string },
-  ): Promise<{ nfts: NftDetailed[]; next?: string }> {
+  ): Promise<NftListResponse> {
     return this.client.get(
       `/api/v2/chain/${pathSegment(chain)}/contract/${pathSegment(address)}/nfts`,
       {
@@ -1222,7 +1397,7 @@ class NFTsAPI {
       includeAutoHidden?: boolean
       collection?: string
     },
-  ): Promise<{ nfts: NftDetailed[]; next?: string }> {
+  ): Promise<AccountNftListResponse> {
     return this.client.get(
       `/api/v2/chain/${pathSegment(chain)}/account/${pathSegment(address)}/nfts`,
       {
@@ -1294,19 +1469,19 @@ class NFTsAPI {
     address: string,
     identifier: string,
     options?: { ignoreCachedItemUrls?: boolean },
-  ): Promise<void> {
+  ): Promise<NftRefreshResponse> {
     const params: Record<string, unknown> = {}
-    if (options?.ignoreCachedItemUrls) {
-      params.ignoreCachedItemUrls = true
+    if (options?.ignoreCachedItemUrls !== undefined) {
+      params.ignoreCachedItemUrls = options.ignoreCachedItemUrls
     }
-    await this.client.post(
+    return this.client.post(
       `/api/v2/chain/${pathSegment(chain)}/contract/${pathSegment(address)}/nfts/${pathSegment(identifier)}/refresh`,
       undefined,
       params,
     )
   }
 
-  async getContract(chain: Chain, address: string): Promise<Contract> {
+  async getContract(chain: Chain, address: string): Promise<ContractResponse> {
     return this.client.get(
       `/api/v2/chain/${pathSegment(chain)}/contract/${pathSegment(address)}`,
     )
@@ -1387,7 +1562,7 @@ class ListingsAPI {
       maker?: string
       includePrivateListings?: boolean
     },
-  ): Promise<{ listings: Listing[]; next?: string }> {
+  ): Promise<ListingsResponse> {
     return this.client.get(
       `/api/v2/listings/collection/${pathSegment(collectionSlug)}/all`,
       {
@@ -1407,7 +1582,7 @@ class ListingsAPI {
       traits?: TraitFilter[]
       includePrivateListings?: boolean
     },
-  ): Promise<{ listings: Listing[]; next?: string }> {
+  ): Promise<ListingsResponse> {
     return this.client.get(
       `/api/v2/listings/collection/${pathSegment(collectionSlug)}/best`,
       {
@@ -1448,9 +1623,9 @@ class ListingsAPI {
     fulfillerAddress: string
     paymentChain: string
     paymentTokenAddress: string
-    recipient?: string
+    recipient?: CrossChainFulfillmentRequest["recipient"]
   }): Promise<CrossChainFulfillmentResponse> {
-    const body: Record<string, unknown> = {
+    const body: CrossChainFulfillmentRequest = {
       listings: options.listings.map(l => ({
         hash: l.hash,
         chain: l.chain,
@@ -1462,7 +1637,7 @@ class ListingsAPI {
         token_address: options.paymentTokenAddress,
       },
     }
-    if (options.recipient) {
+    if (options.recipient !== undefined) {
       body.recipient = options.recipient
     }
     return this.client.post(
@@ -1507,7 +1682,7 @@ class OffersAPI {
   async all(
     collectionSlug: string,
     options?: { limit?: number; next?: string; maker?: string },
-  ): Promise<{ offers: Offer[]; next?: string }> {
+  ): Promise<OffersResponse> {
     return this.client.get(
       `/api/v2/offers/collection/${pathSegment(collectionSlug)}/all`,
       {
@@ -1521,7 +1696,7 @@ class OffersAPI {
   async collection(
     collectionSlug: string,
     options?: { limit?: number; next?: string },
-  ): Promise<{ offers: Offer[]; next?: string }> {
+  ): Promise<OffersResponse> {
     return this.client.get(
       `/api/v2/offers/collection/${pathSegment(collectionSlug)}`,
       {
@@ -1535,7 +1710,7 @@ class OffersAPI {
     collectionSlug: string,
     tokenId: string,
     options?: { limit?: number; next?: string; contractAddress?: string },
-  ): Promise<{ offers: Offer[]; next?: string }> {
+  ): Promise<OffersResponse> {
     return this.client.get(
       `/api/v2/offers/collection/${pathSegment(collectionSlug)}/nfts/${pathSegment(tokenId)}`,
       {
@@ -1571,7 +1746,7 @@ class OffersAPI {
       limit?: number
       next?: string
     },
-  ): Promise<{ offers: Offer[]; next?: string }> {
+  ): Promise<OffersResponse> {
     return this.client.get(
       `/api/v2/offers/collection/${pathSegment(collectionSlug)}/traits`,
       {
@@ -1652,6 +1827,19 @@ class OrdersAPI {
     })
   }
 
+  /** Cancel a SignedZone order offchain, optionally supplying an offerer signature. */
+  async cancel(
+    chain: string,
+    protocolAddress: string,
+    orderHash: string,
+    request?: CancelRequest,
+  ): Promise<CancelResponse> {
+    return this.client.post(
+      `/api/v2/orders/chain/${pathSegment(chain)}/protocol/${pathSegment(protocolAddress)}/${pathSegment(orderHash)}/cancel`,
+      request,
+    )
+  }
+
   async cancelActions(
     chain: string,
     protocolAddress: string,
@@ -1669,12 +1857,12 @@ class EventsAPI {
   constructor(private client: OpenSeaClient) {}
 
   async list(options?: {
-    eventType?: EventType
+    eventType?: EventType | EventType[]
     after?: number
     before?: number
     limit?: number
     next?: string
-  }): Promise<{ asset_events: AssetEvent[]; next?: string }> {
+  }): Promise<AssetEventsResponse> {
     return this.client.get("/api/v2/events", {
       event_type: options?.eventType,
       after: options?.after,
@@ -1687,7 +1875,7 @@ class EventsAPI {
   async byAccount(
     address: string,
     options?: {
-      eventType?: EventType
+      eventType?: EventType | EventType[]
       collection?: string
       after?: number
       before?: number
@@ -1695,7 +1883,7 @@ class EventsAPI {
       next?: string
       chain?: Chain
     },
-  ): Promise<{ asset_events: AssetEvent[]; next?: string }> {
+  ): Promise<AssetEventsResponse> {
     return this.client.get(`/api/v2/events/accounts/${pathSegment(address)}`, {
       event_type: options?.eventType,
       collection: options?.collection,
@@ -1710,14 +1898,14 @@ class EventsAPI {
   async byCollection(
     collectionSlug: string,
     options?: {
-      eventType?: EventType
+      eventType?: EventType | EventType[]
       after?: number
       before?: number
       limit?: number
       next?: string
       traits?: TraitFilter[]
     },
-  ): Promise<{ asset_events: AssetEvent[]; next?: string }> {
+  ): Promise<AssetEventsResponse> {
     return this.client.get(
       `/api/v2/events/collection/${pathSegment(collectionSlug)}`,
       {
@@ -1736,13 +1924,13 @@ class EventsAPI {
     address: string,
     identifier: string,
     options?: {
-      eventType?: EventType
+      eventType?: EventType | EventType[]
       after?: number
       before?: number
       limit?: number
       next?: string
     },
-  ): Promise<{ asset_events: AssetEvent[]; next?: string }> {
+  ): Promise<AssetEventsResponse> {
     return this.client.get(
       `/api/v2/events/chain/${pathSegment(chain)}/contract/${pathSegment(address)}/nfts/${pathSegment(identifier)}`,
       {
@@ -1759,8 +1947,90 @@ class EventsAPI {
 class AccountsAPI {
   constructor(private client: OpenSeaClient) {}
 
+  /** Requires write:wallets. The nonce and statement must be signed verbatim. */
+  async walletLinkNonce(): Promise<WalletLinkNonceResponse> {
+    return this.client.post("/api/v2/accounts/wallets/siwx/nonce")
+  }
+
+  /** Requires write:wallets. Send the signed SIWX request in its wire format. */
+  async linkWallet(body: WalletLinkRequest): Promise<WalletLinkResponse> {
+    return this.client.post("/api/v2/accounts/wallets/siwx", body)
+  }
+
+  /** Requires write:wallets. */
+  async unlinkWallet(wallet: string): Promise<WalletUnlinkResponse> {
+    return this.client.delete(`/api/v2/accounts/wallets/${pathSegment(wallet)}`)
+  }
+
   async get(address: string, options?: AccountQuery): Promise<AccountResponse> {
     return this.client.get(`/api/v2/accounts/${pathSegment(address)}`, options)
+  }
+
+  /** Requires the read:social scope. */
+  async relationship(
+    addressOrUsername: string,
+  ): Promise<ProfileRelationshipResponse> {
+    return this.client.get(
+      `/api/v2/accounts/${pathSegment(addressOrUsername)}/relationship`,
+    )
+  }
+
+  /** Requires the read:social scope. */
+  async followers(
+    addressOrUsername: string,
+    query?: SocialProfileQuery,
+  ): Promise<SocialProfilePageResponse> {
+    return this.client.get(
+      `/api/v2/accounts/${pathSegment(addressOrUsername)}/followers`,
+      query,
+    )
+  }
+
+  /** Requires the read:social scope. */
+  async following(
+    addressOrUsername: string,
+    query?: SocialProfileQuery,
+  ): Promise<SocialProfilePageResponse> {
+    return this.client.get(
+      `/api/v2/accounts/${pathSegment(addressOrUsername)}/following`,
+      query,
+    )
+  }
+
+  /** Requires the write:social scope. */
+  async follow(
+    addressOrUsername: string,
+  ): Promise<ProfileSocialMutationResponse> {
+    return this.client.post(
+      `/api/v2/accounts/${pathSegment(addressOrUsername)}/follow`,
+    )
+  }
+
+  /** Requires the write:social scope. */
+  async unfollow(
+    addressOrUsername: string,
+  ): Promise<ProfileSocialMutationResponse> {
+    return this.client.delete(
+      `/api/v2/accounts/${pathSegment(addressOrUsername)}/follow`,
+    )
+  }
+
+  /** Requires the write:social scope. */
+  async watch(
+    addressOrUsername: string,
+  ): Promise<ProfileSocialMutationResponse> {
+    return this.client.post(
+      `/api/v2/accounts/${pathSegment(addressOrUsername)}/watch`,
+    )
+  }
+
+  /** Requires the write:social scope. */
+  async unwatch(
+    addressOrUsername: string,
+  ): Promise<ProfileSocialMutationResponse> {
+    return this.client.delete(
+      `/api/v2/accounts/${pathSegment(addressOrUsername)}/watch`,
+    )
   }
 
   async makePrivate(wallet: string): Promise<WalletVisibilityResponse> {
@@ -1795,7 +2065,7 @@ class AccountsAPI {
     },
   ): Promise<TokenBalancePaginatedResponse> {
     return this.client.get(`/api/v2/account/${pathSegment(address)}/tokens`, {
-      chains: options?.chains?.join(","),
+      chains: options?.chains,
       limit: options?.limit,
       sort_by: options?.sortBy,
       sort_direction: options?.sortDirection,
@@ -1821,7 +2091,7 @@ class AccountsAPI {
       `/api/v2/account/${pathSegment(address)}/portfolio`,
       {
         timeframe: options?.timeframe,
-        chains: options?.chains?.join(","),
+        chains: options?.chains,
       },
     )
   }
@@ -1840,6 +2110,17 @@ class AccountsAPI {
 
   async pnl(address: string): Promise<WalletPnlResponse> {
     return this.client.get(`/api/v2/account/${pathSegment(address)}/pnl`)
+  }
+
+  /** Read pack rip history for an owned wallet using read:packs. */
+  async packRips(
+    address: string,
+    options?: AccountPackRipsQuery,
+  ): Promise<AccountPackRipsResponse> {
+    return this.client.get(
+      `/api/v2/account/${pathSegment(address)}/pack_rips`,
+      options,
+    )
   }
 
   /** Fetch NFT positions using an API key and a wallet identity token. */
@@ -1903,12 +2184,12 @@ class AccountsAPI {
       sortBy?: string
       sortDirection?: "asc" | "desc"
     },
-  ): Promise<{ offers: Offer[]; next?: string }> {
+  ): Promise<OffersResponse> {
     return this.client.get(`/api/v2/account/${pathSegment(address)}/offers`, {
       after: options?.after,
       limit: options?.limit,
-      collection_slugs: options?.collectionSlugs?.join(","),
-      chains: options?.chains?.join(","),
+      collection_slugs: options?.collectionSlugs,
+      chains: options?.chains,
       sort_by: options?.sortBy,
       sort_direction: options?.sortDirection,
     })
@@ -1924,14 +2205,14 @@ class AccountsAPI {
       sortBy?: string
       sortDirection?: "asc" | "desc"
     },
-  ): Promise<{ offers: Offer[]; next?: string }> {
+  ): Promise<OffersResponse> {
     return this.client.get(
       `/api/v2/account/${pathSegment(address)}/offers_received`,
       {
         after: options?.after,
         limit: options?.limit,
-        collection_slugs: options?.collectionSlugs?.join(","),
-        chains: options?.chains?.join(","),
+        collection_slugs: options?.collectionSlugs,
+        chains: options?.chains,
         sort_by: options?.sortBy,
         sort_direction: options?.sortDirection,
       },
@@ -1948,15 +2229,39 @@ class AccountsAPI {
       sortBy?: string
       sortDirection?: "asc" | "desc"
     },
-  ): Promise<{ listings: Listing[]; next?: string }> {
+  ): Promise<ListingsResponse> {
     return this.client.get(`/api/v2/account/${pathSegment(address)}/listings`, {
       after: options?.after,
       limit: options?.limit,
-      collection_slugs: options?.collectionSlugs?.join(","),
-      chains: options?.chains?.join(","),
+      collection_slugs: options?.collectionSlugs,
+      chains: options?.chains,
       sort_by: options?.sortBy,
       sort_direction: options?.sortDirection,
     })
+  }
+
+  async tokenWatchlist(address: string): Promise<TokenPaginatedResponse> {
+    return this.client.get(
+      `/api/v2/account/${pathSegment(address)}/token_watchlist`,
+    )
+  }
+
+  async perpetualWatchlist(
+    address: string,
+  ): Promise<PerpetualFuturePaginatedResponse> {
+    return this.client.get(
+      `/api/v2/account/${pathSegment(address)}/perpetual_watchlist`,
+    )
+  }
+
+  async addWatchlistEntry(body: WatchlistRequest): Promise<FavoriteResponse> {
+    return this.client.post("/api/v2/watchlist", body)
+  }
+
+  async removeWatchlistEntry(
+    body: WatchlistRequest,
+  ): Promise<FavoriteResponse> {
+    return this.client.delete("/api/v2/watchlist", body)
   }
 
   async profileFavorites(
@@ -1968,7 +2273,7 @@ class AccountsAPI {
       sortDirection?: "asc" | "desc"
       chains?: string[]
     },
-  ): Promise<{ nfts: NftDetailed[]; next?: string }> {
+  ): Promise<NftListResponse> {
     return this.client.get(
       `/api/v2/account/${pathSegment(address)}/favorites`,
       {
@@ -1976,7 +2281,7 @@ class AccountsAPI {
         limit: options?.limit,
         sort_by: options?.sortBy,
         sort_direction: options?.sortDirection,
-        chains: options?.chains?.join(","),
+        chains: options?.chains,
       },
     )
   }
@@ -1994,9 +2299,65 @@ class AccountsAPI {
       {
         after: options?.after,
         limit: options?.limit,
-        chains: options?.chains?.join(","),
+        chains: options?.chains,
       },
     )
+  }
+}
+
+class ProfileAPI {
+  constructor(private client: OpenSeaClient) {}
+
+  settings(
+    body: UpdateProfileSettingsRequest,
+  ): Promise<UpdateProfileSettingsResponse> {
+    return this.client.patch("/api/v2/profile", body)
+  }
+
+  claimUsername(
+    body: ClaimAccountUsernameRequest,
+  ): Promise<ClaimAccountUsernameResponse> {
+    return this.client.post("/api/v2/profile/username", body)
+  }
+
+  createImageUpload(body: UploadProfileImageRequest): Promise<UploadContext> {
+    return this.client.post("/api/v2/profile/images", body)
+  }
+
+  setNftPfp(body: SetNftPfpRequest): Promise<NftPfpResponse> {
+    return this.client.post("/api/v2/profile/nft-pfp", body)
+  }
+
+  clearNftPfp(): Promise<ClearNftPfpResponse> {
+    return this.client.delete("/api/v2/profile/nft-pfp")
+  }
+
+  shelves(address: string): Promise<ProfileShelfResponse[]> {
+    return this.client.get("/api/v2/profile/shelves", { address })
+  }
+
+  createShelf(body: CreateProfileShelfRequest): Promise<ProfileShelfResponse> {
+    return this.client.post("/api/v2/profile/shelves", body)
+  }
+
+  reorderShelves(
+    body: ReorderProfileShelvesRequest,
+  ): Promise<ProfileShelfActionResponse> {
+    return this.client.patch("/api/v2/profile/shelves", body)
+  }
+
+  updateShelf(
+    shelfId: string,
+    body: UpdateProfileShelfRequest,
+  ): Promise<ProfileShelfResponse> {
+    return this.client.patch(
+      `/api/v2/profile/shelves/${pathSegment(shelfId)}`,
+      body,
+    )
+  }
+
+  deleteShelf(shelfId: string): Promise<void> {
+    return this.client.delete(`/api/v2/profile/shelves/${pathSegment(shelfId)}`)
   }
 }
 
@@ -2052,11 +2413,13 @@ class AgentAPI {
 
   /** Confirm a relationship proposed to the authenticated account. */
   async confirm(
-    counterpartyAddress: string,
+    counterparty: string | { accountId: string },
     callerRole: AgentRelationshipRole,
   ): Promise<AgentRelationshipMutationResponse> {
     return this.client.post("/api/v2/accounts/agent-relationships/confirm", {
-      counterparty_address: counterpartyAddress,
+      ...(typeof counterparty === "string"
+        ? { counterparty_address: counterparty }
+        : { counterparty_account_id: counterparty.accountId }),
       caller_role: callerRole,
     })
   }
@@ -2069,14 +2432,16 @@ class AgentAPI {
    * urllib all drop DELETE bodies by default and proxies may strip them.
    */
   async revoke(
-    counterpartyAddress: string,
+    counterparty: string | { accountId: string },
     callerRole: AgentRelationshipRole,
   ): Promise<AgentRelationshipRemovalResponse> {
     return this.client.delete(
       "/api/v2/accounts/agent-relationships",
       undefined,
       {
-        counterparty_address: counterpartyAddress,
+        ...(typeof counterparty === "string"
+          ? { counterparty_address: counterparty }
+          : { counterparty_account_id: counterparty.accountId }),
         caller_role: callerRole,
       },
     )
@@ -2121,18 +2486,28 @@ class TradersAPI {
 class TokensAPI {
   constructor(private client: OpenSeaClient) {}
 
+  async groups(
+    options?: TokenGroupsQuery,
+  ): Promise<TokenGroupPaginatedResponse> {
+    return this.client.get("/api/v2/token-groups", options)
+  }
+
+  async group(slug: string): Promise<TokenGroupResponse> {
+    return this.client.get(`/api/v2/token-groups/${pathSegment(slug)}`)
+  }
+
   async trending(options?: {
     limit?: number
     chains?: string[]
     sortBy?: string
     sortDirection?: "asc" | "desc"
     next?: string
-  }): Promise<{ tokens: Token[]; next?: string }> {
+  }): Promise<TokenPaginatedResponse> {
     // The tokens API uses "cursor" as its query param instead of "next".
     // The SDK accepts "next" for consistency with all other endpoints.
     return this.client.get("/api/v2/tokens/trending", {
       limit: options?.limit,
-      chains: options?.chains?.join(","),
+      chains: options?.chains,
       sort_by: options?.sortBy,
       sort_direction: options?.sortDirection,
       cursor: options?.next,
@@ -2145,12 +2520,12 @@ class TokensAPI {
     sortBy?: string
     sortDirection?: "asc" | "desc"
     next?: string
-  }): Promise<{ tokens: Token[]; next?: string }> {
+  }): Promise<TokenPaginatedResponse> {
     // The tokens API uses "cursor" as its query param instead of "next".
     // The SDK accepts "next" for consistency with all other endpoints.
     return this.client.get("/api/v2/tokens/top", {
       limit: options?.limit,
-      chains: options?.chains?.join(","),
+      chains: options?.chains,
       sort_by: options?.sortBy,
       sort_direction: options?.sortDirection,
       cursor: options?.next,
@@ -2308,8 +2683,8 @@ class SearchAPI {
   ): Promise<SearchResponse> {
     return this.client.get<SearchResponse>("/api/v2/search", {
       query,
-      asset_types: options?.assetTypes?.join(","),
-      chains: options?.chains?.join(","),
+      asset_types: options?.assetTypes,
+      chains: options?.chains,
       limit: options?.limit,
     })
   }
@@ -2503,6 +2878,25 @@ export class AssetsAPI {
 class ToolsAPI {
   constructor(private client: OpenSeaClient) {}
 
+  /** List saved tools using wallet authentication with read:tools. */
+  async listSaved(
+    query?: SavedToolsQuery,
+  ): Promise<SavedToolsPaginatedResponse> {
+    return this.client.get("/api/v2/saved-tools", query)
+  }
+
+  /** Save a tool using wallet authentication with write:tools. */
+  async save(request: SavedToolRequest): Promise<SavedToolResponse> {
+    return this.client.post("/api/v2/saved-tools", request)
+  }
+
+  /** Remove a saved tool using wallet authentication with write:tools. */
+  async removeSaved(
+    query: RemoveSavedToolQuery,
+  ): Promise<SavedToolActionResponse> {
+    return this.client.delete("/api/v2/saved-tools", undefined, query)
+  }
+
   async search(options?: {
     query?: string
     registryChain?: string
@@ -2521,7 +2915,7 @@ class ToolsAPI {
       {
         query: options?.query,
         registry_chain: options?.registryChain,
-        tags: options?.tags?.join(","),
+        tags: options?.tags,
         access_type: options?.accessType,
         creator: options?.creator,
         source: options?.source,

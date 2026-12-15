@@ -74,6 +74,36 @@ describe("trader rankings and NFT positions", () => {
     expect(headers.get("x-api-key")).toBe("test")
   })
 
+  it.each([
+    "0",
+    "101",
+    "-1",
+    "1.5",
+  ])("rejects invalid trader limit %s before requesting", async limit => {
+    const fetch = vi.spyOn(globalThis, "fetch")
+    await expect(
+      createProgram().parseAsync(
+        ["--api-key", "test", "traders", "list", "--limit", limit],
+        { from: "user" },
+      ),
+    ).rejects.toThrow(/--limit/)
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it.each(["1", "100"])("accepts trader limit %s", async limit => {
+    const fetch = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(new Response("{}"))
+    vi.spyOn(console, "log").mockImplementation(() => {})
+    await createProgram().parseAsync(
+      ["--api-key", "test", "traders", "list", "--limit", limit],
+      { from: "user" },
+    )
+    expect(
+      new URL(String(fetch.mock.calls[0][0])).searchParams.get("limit"),
+    ).toBe(limit)
+  })
+
   it("uses server defaults and sends programmatic position options on the wire", async () => {
     const fetch = vi
       .spyOn(globalThis, "fetch")

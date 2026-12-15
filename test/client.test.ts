@@ -683,6 +683,14 @@ describe("encoded path segments on the wire", () => {
     expect(url.searchParams.getAll("type")).toEqual(["send", "receive"])
   })
 
+  it("sends multiple event types as repeated query keys", async () => {
+    mockFetchResponse({ asset_events: [] })
+    const sdk = new OpenSeaCLI({ apiKey: "test-key", maxRetries: 0 })
+    await sdk.events.list({ eventType: ["sale", "transfer"] })
+    const url = new URL(String(vi.mocked(fetch).mock.calls[0][0]))
+    expect(url.searchParams.getAll("event_type")).toEqual(["sale", "transfer"])
+  })
+
   it("keeps encoded segments encoded in the URL a POST requests", async () => {
     mockFetchResponse({})
     const sdk = new OpenSeaCLI({ apiKey: "test-key", maxRetries: 0 })

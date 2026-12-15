@@ -71,6 +71,48 @@ describe("agentCommand", () => {
     )
   })
 
+  it.each([
+    "confirm",
+    "revoke",
+  ])("%s accepts an account id without resolving an address", async name => {
+    const cmd = agentCommand(ctx.getClient, ctx.getFormat)
+    await cmd.parseAsync(
+      [name, "--account-id", "acct-123", "--role", "OWNER"],
+      { from: "user" },
+    )
+    expect(ctx.mockClient.get).not.toHaveBeenCalled()
+    if (name === "confirm") {
+      expect(ctx.mockClient.post).toHaveBeenCalledWith(
+        "/api/v2/accounts/agent-relationships/confirm",
+        { counterparty_account_id: "acct-123", caller_role: "OWNER" },
+      )
+    } else {
+      expect(ctx.mockClient.delete).toHaveBeenCalledWith(
+        "/api/v2/accounts/agent-relationships",
+        undefined,
+        { counterparty_account_id: "acct-123", caller_role: "OWNER" },
+      )
+    }
+  })
+
+  it.each([
+    "confirm",
+    "revoke",
+  ])("%s rejects absent or conflicting counterparties", async name => {
+    for (const args of [
+      [name, "--role", "OWNER"],
+      [name, OWNER_ADDRESS, "--account-id", "id", "--role", "OWNER"],
+    ]) {
+      await expect(
+        agentCommand(ctx.getClient, ctx.getFormat).parseAsync(args, {
+          from: "user",
+        }),
+      ).rejects.toThrow("Provide either an identifier or --account-id")
+    }
+    expect(ctx.mockClient.post).not.toHaveBeenCalled()
+    expect(ctx.mockClient.delete).not.toHaveBeenCalled()
+  })
+
   it("confirm posts to the confirm sub-path", async () => {
     ctx.mockClient.post.mockResolvedValue({ relation: {}, created: false })
 

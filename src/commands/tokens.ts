@@ -51,7 +51,7 @@ export function tokensCommand(
       }) => {
         const client = getClient()
         await outputGet(client, getFormat(), "/api/v2/tokens/trending", {
-          chains: options.chains,
+          chains: splitList(options.chains),
           sort_by: options.sortBy,
           sort_direction: options.sortDirection,
           limit: parseIntOption(options.limit, "--limit"),
@@ -86,7 +86,7 @@ export function tokensCommand(
       }) => {
         const client = getClient()
         await outputGet(client, getFormat(), "/api/v2/tokens/top", {
-          chains: options.chains,
+          chains: splitList(options.chains),
           sort_by: options.sortBy,
           sort_direction: options.sortDirection,
           limit: parseIntOption(options.limit, "--limit"),
@@ -128,9 +128,7 @@ export function tokensCommand(
 
   cmd
     .command("batch")
-    .description(
-      "Get multiple tokens in one request by chain + contract address",
-    )
+    .description("Get tokens by chain and address (missing tokens are omitted)")
     .requiredOption(
       "--body <path>",
       "Path to JSON file with the batch request body",
@@ -256,6 +254,15 @@ export function tokensCommand(
     .option("--windows <windows>", "Comma-separated windows (5m, 1h, 4h, 24h)")
     .action(
       async (chain: string, address: string, options: { windows?: string }) => {
+        if (
+          options.windows !== undefined &&
+          (options.windows.length > 32 ||
+            !/^(5m|1h|4h|24h)(,(5m|1h|4h|24h))*$/.test(options.windows))
+        ) {
+          throw new Error(
+            "--windows must be a comma-separated list of 5m, 1h, 4h, or 24h (at most 32 characters)",
+          )
+        }
         const client = getClient()
         await outputGet(
           client,
@@ -282,7 +289,7 @@ export function tokensCommand(
         "--type <types>",
         "Comma-separated activity types (send, receive, swap, wrap, unwrap)",
       ),
-    "Number of results per page",
+    "Number of results per page (1-50)",
   ).action(
     async (
       address: string,
@@ -294,6 +301,10 @@ export function tokensCommand(
         type?: string
       },
     ) => {
+      const limit = parseIntOption(options.limit, "--limit")
+      if (limit < 1 || limit > 50) {
+        throw new Error("--limit must be between 1 and 50")
+      }
       const client = getClient()
       await outputGet(
         client,
@@ -303,7 +314,7 @@ export function tokensCommand(
           chains: splitList(options.chains),
           tokens: splitList(options.tokens),
           type: splitList(options.type),
-          limit: parseIntOption(options.limit, "--limit"),
+          limit,
           next: options.next,
         },
       )

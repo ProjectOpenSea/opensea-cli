@@ -30,7 +30,10 @@ import { DEFAULT_TIMEOUT_MS, USER_AGENT } from "../client.js"
 import type { OutputFormat } from "../output.js"
 import { formatOutput, outputGet } from "../output.js"
 import { pathSegment } from "../parse.js"
-import type { WalletUnlinkResponse } from "../types/index.js"
+import type {
+  WalletLinkNonceResponse,
+  WalletUnlinkResponse,
+} from "../types/index.js"
 
 const DEFAULT_BASE_URL = "https://api.opensea.io"
 
@@ -214,6 +217,20 @@ export function authCommand(
           getFormat(),
         ),
       )
+    })
+
+  cmd
+    .command("wallet-link-nonce")
+    .description(
+      "Issue a single-use wallet-link nonce (requires write:wallets)",
+    )
+    .action(async () => {
+      if (!getClient)
+        throw new Error("wallet-link-nonce is not available in this context")
+      const result = await getClient().post<WalletLinkNonceResponse>(
+        "/api/v2/accounts/wallets/siwx/nonce",
+      )
+      console.log(formatOutput(result, getFormat()))
     })
 
   cmd

@@ -3,6 +3,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import type { EvmWalletAdapter } from "@opensea/wallet-adapters"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { OpenSeaClient } from "../../src/client.js"
 import { collectionsCommand } from "../../src/commands/collections.js"
 import {
   type CommandTestContext,
@@ -162,6 +163,29 @@ describe("collectionsCommand", () => {
     expect(ctx.consoleSpy).toHaveBeenCalledWith(JSON.stringify(page, null, 2))
   })
 
+  it.each([
+    [
+      ["pfp-profiles", "cats", "--limit", "0"],
+      "--limit must be between 1 and 100",
+    ],
+    [
+      ["pfp-profiles", "cats", "--limit", "101"],
+      "--limit must be between 1 and 100",
+    ],
+    [["top-pfp", "--limit", "0"], "--limit must be between 1 and 50"],
+    [["top-pfp", "--limit", "51"], "--limit must be between 1 and 50"],
+    [
+      ["top-pfp", "--min-floor-price-usd", "10", "--max-floor-price-usd", "9"],
+      "--min-floor-price-usd must not exceed --max-floor-price-usd",
+    ],
+  ])("rejects invalid pfp query %s before requesting", async (args, message) => {
+    const cmd = collectionsCommand(ctx.getClient, ctx.getFormat)
+    await expect(cmd.parseAsync(args, { from: "user" })).rejects.toThrow(
+      message,
+    )
+    expect(ctx.mockClient.get).not.toHaveBeenCalled()
+  })
+
   it("top-pfp sends the limit, and the chain as chains", async () => {
     const ranked = { collections: [{ rank: 1, pfp_wearer_count: 9 }] }
     ctx.mockClient.get.mockResolvedValue(ranked)
@@ -173,7 +197,7 @@ describe("collectionsCommand", () => {
 
     expect(ctx.mockClient.get).toHaveBeenCalledWith(
       "/api/v2/pfp/top-collections",
-      { limit: 50, chains: "base" },
+      { limit: 50, chains: ["base"] },
     )
     expect(ctx.consoleSpy).toHaveBeenCalledWith(JSON.stringify(ranked, null, 2))
   })
@@ -189,7 +213,7 @@ describe("collectionsCommand", () => {
 
     expect(ctx.mockClient.get).toHaveBeenCalledWith(
       "/api/v2/pfp/top-collections",
-      expect.objectContaining({ chains: "base,ethereum,shape" }),
+      expect.objectContaining({ chains: ["base", "ethereum", "shape"] }),
     )
   })
 
@@ -213,7 +237,7 @@ describe("collectionsCommand", () => {
     expect(ctx.mockClient.get).toHaveBeenCalledWith(
       "/api/v2/pfp/top-collections",
       expect.objectContaining({
-        categories: "art,pfps",
+        categories: ["art", "pfps"],
         min_floor_price_usd: 10,
         max_floor_price_usd: 250.5,
       }),
@@ -287,18 +311,99 @@ describe("collectionsCommand", () => {
     ).rejects.toThrow("--hidden must be 'true' or 'false'")
   })
 
-  it("upload-image posts the required encoded MIME type to the image endpoint", async () => {
-    ctx.mockClient.post.mockResolvedValue({ upload_url: "https://x" })
+  it("upload-image prints the upload context with its signed fields unchanged", async () => {
+    const context = {
+      url: "https://uploads.example.com/",
+      method: "POST",
+      fields: { "Content-Type": "image/png", success_action_status: "201" },
+      token: "test-token",
+    }
+    ctx.mockClient.post.mockResolvedValue(context)
 
     const cmd = collectionsCommand(ctx.getClient, ctx.getFormat)
     await cmd.parseAsync(
-      ["upload-image", "cool-cats", "logo", "--content-type", "image/png"],
+      [
+        "upload-image",
+        "cool-cats",
+        "profile_picture",
+        "--content-type",
+        "image/png",
+      ],
       { from: "user" },
     )
 
     expect(ctx.mockClient.post).toHaveBeenCalledWith(
-      "/api/v2/collections/cool-cats/images/logo?content_type=image%2Fpng",
+      "/api/v2/collections/cool-cats/images/profile_picture?content_type=image%2Fpng",
     )
+    expect(ctx.consoleSpy).toHaveBeenCalledWith(
+      JSON.stringify(context, null, 2),
+    )
+  })
+
+  it.each([
+    ["upload-image", "slug", "logo", "--content-type", "image/png"],
+    ["holders", "slug", "--sort-direction", "reverse"],
+    ["floor-prices", "slug", "--timeframe", "today"],
+  ])("rejects unsupported values before requesting data (%j)", async (...argv) => {
+    const cmd = collectionsCommand(ctx.getClient, ctx.getFormat)
+    cmd.commands.find(command => command.name() === argv[0])?.exitOverride()
+    await expect(cmd.parseAsync(argv, { from: "user" })).rejects.toThrow(
+      /allowed choices/i,
+    )
+    expect(requestedPaths(ctx.mockClient)).toEqual([])
+  })
+
+  it.each([
+    "holders",
+    "offer-aggregates",
+  ])("bounds %s page size before requesting data", async command => {
+    for (const limit of ["0", "101"]) {
+      const cmd = collectionsCommand(ctx.getClient, ctx.getFormat)
+      await expect(
+        cmd.parseAsync([command, "slug", "--limit", limit], { from: "user" }),
+      ).rejects.toThrow("--limit must be between 1 and 100")
+    }
+    expect(requestedPaths(ctx.mockClient)).toEqual([])
+  })
+
+  it("uses server TOON output for offer aggregates while forwarding pagination and depth", async () => {
+    const client = new OpenSeaClient({ apiKey: "test-key" })
+    const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response("offer_aggregates[0]:", {
+        headers: { "Content-Type": "text/markdown" },
+      }),
+    )
+    const cmd = collectionsCommand(
+      () => client,
+      () => "toon",
+    )
+    await cmd.parseAsync(
+      [
+        "offer-aggregates",
+        "cards/1",
+        "--include-depth",
+        "--limit",
+        "100",
+        "--next",
+        "a+/=&b",
+        "--sort-direction",
+        "asc",
+      ],
+      { from: "user" },
+    )
+    const [url, request] = fetch.mock.calls[0]
+    const parsed = new URL(String(url))
+    expect(parsed.pathname).toBe(
+      "/api/v2/collections/cards%2F1/offer_aggregates",
+    )
+    expect(Object.fromEntries(parsed.searchParams)).toEqual({
+      include_depth: "true",
+      limit: "100",
+      cursor: "a+/=&b",
+      sort_direction: "asc",
+    })
+    expect(new Headers(request?.headers).get("accept")).toBe("text/markdown")
+    expect(ctx.consoleSpy).toHaveBeenCalledWith("offer_aggregates[0]:")
   })
 
   it("get-metadata reads the saved page", async () => {
@@ -842,8 +947,8 @@ describe("collectionsCommand path arguments", () => {
       "PATCH /api/v2/collections/cats%2F1/visibility",
     ],
     [
-      ["upload-image", "cats/1", "logo/2", "--content-type", "image/png"],
-      "POST /api/v2/collections/cats%2F1/images/logo%2F2?content_type=image%2Fpng",
+      ["upload-image", "cats/1", "banner_image", "--content-type", "image/png"],
+      "POST /api/v2/collections/cats%2F1/images/banner_image?content_type=image%2Fpng",
     ],
     [
       ["upload-page-media", "cats/1", "hero/2", "--content-type", "image/png"],

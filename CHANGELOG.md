@@ -1,5 +1,86 @@
 # @opensea/cli
 
+## 6.4.0
+
+### Minor Changes
+
+- 00ad99b: Add account pack rip history with outcome, category, and cursor filters.
+- 0f76d9a: Allow confirming and revoking agent relationships using an account ID.
+- 7cf29fb: Expose expected stage and maximum mint price safeguards on drop mint commands and the programmatic mint method, and validate mint quantities.
+- daf0de9: Support filtering marketplace events by multiple event types in the CLI and programmatic client.
+- f512a03: Add programmatic profile and shelf management methods.
+- 9a23437: Add a command to request unsigned multi-asset swap transactions from a JSON file.
+- 22a04db: Expose collection modification, metadata, visibility, and image upload methods on the programmatic CLI client. Correct collection list and ranking response types: list entries use the base collection schema, not the detailed schema, and cursors can be null. This type correction may require consumer changes.
+- 0c34825: Add a command to report verified tool usage from a JSON request file.
+- ba48987: Add `opensea nfts metadata` and correct programmatic NFT list response types to match the API, including nullable cursors and account-specific NFT fields.
+- cede758: Expose drop eligibility and creator-studio editing operations on the programmatic CLI client.
+- 0879de2: Add programmatic saved-tool operations and document chain and tool commands.
+- 38a27e5: Add an NFT collection lookup command.
+- b01cae1: Add programmatic offchain order cancellation.
+- daf0de9: Correct event response types to match the generated API schema. This can require consumer changes: cursors can be null, and event fields and variants now follow the spec rather than older SDK-specific declarations.
+- 389cc74: Send collection, drop, and account list filters as repeated query parameters and omit empty arrays. CLI flags still take comma-separated values.
+
+  The SDK's `getPortfolioHistory` accepts only `timeframe`; use `getPortfolioStats` to filter by chain. The programmatic CLI's profile offers, received offers, listings, and favorites responses now declare nullable `next` cursors. Favorites return summary NFTs, so use an NFT detail lookup when you need fields such as `owners`.
+
+- eb6aac4: Add programmatic methods for account relationships, followers, following, follows, and watches.
+- 73ac9db: Add programmatic methods to read token and perpetual watchlists and to add and remove watchlist entries.
+- 9a9118a: Add programmatic token group list and lookup methods.
+- 05bd866: Add wallet-link nonce command and typed programmatic wallet linking methods.
+
+### Patch Changes
+
+- 6dd18af: Clarify account lookup identifiers and the no-cache requirement for wallet-expanded responses.
+- dbc5645: Serialize account offer and listing filter arrays as repeated query parameters.
+- 3e8c18f: Validate and document account profile read sort options.
+- 8dc1f45: Fix CLI account token chain filter serialization and derive account token query types from the API spec. The CLI `TokenBalanceSortBy` type now uses lowercase API values instead of uppercase values. SDK `GetAccountTokensArgs` now restricts chain and sort values to the spec enums. These type changes can require updates for TypeScript consumers.
+- db1971f: Validate trader ranking limits against the API range and document collection batch lookup.
+- cdd13b2: Document account portfolio history and trading position commands.
+- ce05f84: Align collection editing and analytics with the REST API. Use `profile_picture` or `banner_image` when requesting a collection image upload; the SDK now types those two supported values explicitly. The CLI validates collection analytics filters and includes offer aggregates in server-formatted TOON output.
+- 97d8c62: Document the maker filter for collection offers.
+- a5c8c81: Allow `opensea offers traits` to discover all offers in a category with `--mode` alone, and correct SDK documentation for offer pagination, creation actions, and responses.
+- 16efb3e: Correct the programmatic NFT contract lookup response to expose contract details and a nullable collection. The response type is more specific than before, which may require callers constructing mock results to include the additional fields.
+- 6c02648: Restrict CLI listing and offer fulfillment to the requested action type, reject NFT operator approvals disguised as payment approvals, preserve cross-chain gas limits and hex transaction values, and clarify that building asset transfer actions never signs or submits them. Add a build-only `opensea listings cross-chain-fulfill --body <path>` mode for full API requests.
+- f6a1493: Serialize tool search tags as repeated query parameters to match the API.
+- f9a19ac: Correct NFT metadata refresh response types and return the response from the programmatic CLI.
+- be7c604: Validate offer and listing pagination limits against the API's 1–200 range and show the range in command help.
+- 2bf853c: Correct SDK and programmatic CLI offer and listing response cursor types to allow null, as returned by the API. Consumers must handle null before using a cursor for the next page.
+- 9103d1b: Validate profile-picture ranking and profile pagination query bounds before requesting.
+- f1ab1dc: Serialize search array filters as repeated query parameters, validate search types and the maximum limit, and document defaults and limits.
+- 5a988cf: Validate the number of items requested by the listings sweep command.
+- 0f98478: Document collection sweep price limits as decimal token amounts, not wei. Reject malformed and nonpositive price limits before requesting fulfillment and clarify that cross-currency sweeps should not rely on the limit to cap funding-token spend.
+- 3f4fa54: Document existing token and token group commands and their options.
+- edec9fd: Validate signal subjects and list limits before making API requests.
+- 48b0281: Validate token activity statistics windows before requesting the API.
+- 345c927: Clarify that batch token lookup omits tokens not found by the API.
+- c241f98: Validate account token activity page limits and derive token query types from the API contract.
+- cfb1648: Fix chain filter serialization for token rankings and align ranking response cursor types with the API.
+- Updated dependencies [6dd18af]
+- Updated dependencies [dbc5645]
+- Updated dependencies [00ad99b]
+- Updated dependencies [8dc1f45]
+- Updated dependencies [cdd13b2]
+- Updated dependencies [cede758]
+- Updated dependencies [f1ab1dc]
+- Updated dependencies [ce05f84]
+- Updated dependencies [a5c8c81]
+- Updated dependencies [22a04db]
+- Updated dependencies [d4b1f4c]
+- Updated dependencies [6c02648]
+- Updated dependencies [f9a19ac]
+- Updated dependencies [7bebd41]
+- Updated dependencies [2bf853c]
+- Updated dependencies [acdb25c]
+- Updated dependencies [b88cfa6]
+- Updated dependencies [daf0de9]
+- Updated dependencies [389cc74]
+- Updated dependencies [9420c5e]
+- Updated dependencies [345c927]
+- Updated dependencies [0796cf2]
+- Updated dependencies [ecb9ffb]
+- Updated dependencies [c241f98]
+  - @opensea/sdk@16.5.0
+  - @opensea/api-types@0.21.0
+
 ## 6.3.0
 
 ### Minor Changes

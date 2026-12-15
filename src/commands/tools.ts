@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs"
 import { Command } from "commander"
 import type { OpenSeaClient } from "../client.js"
 import type { OutputFormat } from "../output.js"
@@ -9,6 +10,7 @@ import {
   parseIntOption,
   pathSegment,
 } from "../parse.js"
+import type { ToolUsageRequest, ToolUsageResponse } from "../types/index.js"
 
 export function toolsCommand(
   getClient: () => OpenSeaClient,
@@ -67,7 +69,7 @@ export function toolsCommand(
       await outputGet(client, getFormat(), "/api/v2/tools/search", {
         query: options.query,
         registry_chain: options.registryChain,
-        tags: options.tags,
+        tags: options.tags?.split(",").map(tag => tag.trim()),
         access_type: options.accessType,
         creator: options.creator,
         source: options.source,
@@ -174,6 +176,31 @@ export function toolsCommand(
       })
     },
   )
+
+  cmd
+    .command("report-usage")
+    .description(
+      "Report verified tool usage for metrics (no onchain transaction)",
+    )
+    .requiredOption("--request <file>", "Path to a JSON tool usage report")
+    .action(async (options: { request: string }) => {
+      let body: ToolUsageRequest
+      try {
+        body = JSON.parse(
+          readFileSync(options.request, "utf8"),
+        ) as ToolUsageRequest
+      } catch (err) {
+        const cause = err instanceof Error ? err.message : String(err)
+        throw new Error(
+          `--request: could not read or parse '${options.request}': ${cause}`,
+        )
+      }
+      const result = await getClient().post<ToolUsageResponse>(
+        "/api/v2/tools/usage",
+        body,
+      )
+      console.log(formatOutput(result, getFormat()))
+    })
 
   const savedCmd = new Command("saved").description(
     "Manage tools saved to the authenticated wallet (wallet auth required)",

@@ -182,12 +182,15 @@ describe("existing REST discovery options", () => {
       { after: "1700000000", before: "1700086400" },
       { after: "1700000000", before: "1700086400" },
       { after: "1700000000", before: "1700086400" },
-      { chains: "ethereum,base" },
+      { chains: "base" },
       { collection: "cards" },
       { ignoreCachedItemUrls: "true" },
       {},
       {},
     ])
+    expect(
+      new URL(String(fetch.mock.calls[3][0])).searchParams.getAll("chains"),
+    ).toEqual(["ethereum", "base"])
     expect(sent[6].body).toEqual({
       minter: "0xm",
       quantity: 1,

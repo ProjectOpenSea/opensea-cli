@@ -330,7 +330,7 @@ async function describeTransaction(
           amount: BigInt(String(field(q, "quantity", "value") ?? "0")),
         })),
       )
-      return `Buy ${items.join(", ")} for ${price} through Seaport; the NFTs go to ${nftRecipient}, the recipient requested`
+      return `Buy ${items.join(", ")} for ${price} through Seaport; requested NFT recipient (not verified from calldata): ${nftRecipient}`
     }
     case "acceptOfferAction": {
       const items = list(details.assetIdentifiers).map(a => describeAsset(a))
@@ -349,7 +349,7 @@ async function describeTransaction(
       return `Cancel order ${orders}${internal} onchain through Seaport`
     }
     default:
-      return `Fulfill through Seaport; the NFTs go to ${nftRecipient}, the recipient requested`
+      return `Fulfill through Seaport; requested NFT recipient (not verified from calldata): ${nftRecipient}`
   }
 }
 

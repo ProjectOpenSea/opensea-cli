@@ -41,6 +41,116 @@ describe("accountsCommand", () => {
     expect(subcommands).toContain("agent-relationships")
   })
 
+  it("forwards pack rip filters and rejects invalid bounds", async () => {
+    ctx.mockClient.get.mockResolvedValue({ rips: [] })
+    const cmd = accountsCommand(ctx.getClient, ctx.getFormat)
+    await cmd.parseAsync(
+      [
+        "pack-rips",
+        "user/1",
+        "--outcome",
+        "sold_back",
+        "--category",
+        "cards & art,toys",
+        "--limit",
+        "50",
+        "--next",
+        "a+/=&b",
+      ],
+      { from: "user" },
+    )
+    expect(ctx.mockClient.get).toHaveBeenCalledWith(
+      "/api/v2/account/user%2F1/pack_rips",
+      {
+        outcome: "sold_back",
+        category: ["cards & art", "toys"],
+        limit: 50,
+        cursor: "a+/=&b",
+      },
+    )
+    for (const args of [
+      ["--limit", "0"],
+      ["--limit", "51"],
+      ["--category", "a,,b"],
+      ["--category", Array(11).fill("a").join(",")],
+    ]) {
+      const bad = accountsCommand(ctx.getClient, ctx.getFormat)
+      await expect(
+        bad.parseAsync(["pack-rips", "user", ...args], { from: "user" }),
+      ).rejects.toThrow()
+    }
+  })
+
+  it.each([
+    ["offers", ["START_TIME", "END_TIME"]],
+    ["offers-received", ["START_TIME", "TOP_ASSET_OFFER"]],
+    ["listings", ["START_TIME", "END_TIME"]],
+    [
+      "favorites",
+      ["CREATED_DATE", "PRICE", "RARITY", "LISTING_CREATED_DATE", "LAST_SALE"],
+    ],
+  ])("validates %s sort options and forwards valid values", async (name, fields) => {
+    ctx.mockClient.get.mockResolvedValue({})
+    for (const field of fields) {
+      const cmd = accountsCommand(ctx.getClient, ctx.getFormat)
+      await cmd.parseAsync(
+        [name, "0xabc", "--sort-by", field, "--sort-direction", "asc"],
+        { from: "user" },
+      )
+      expect(ctx.mockClient.get).toHaveBeenLastCalledWith(
+        `/api/v2/account/0xabc/${name === "offers-received" ? "offers_received" : name}`,
+        expect.objectContaining({ sort_by: field, sort_direction: "asc" }),
+      )
+    }
+    ctx.mockClient.get.mockClear()
+    for (const args of [
+      ["--sort-by", "INVALID"],
+      ["--sort-direction", "ASC"],
+    ]) {
+      const cmd = accountsCommand(ctx.getClient, ctx.getFormat)
+      cmd.exitOverride()
+      await expect(
+        cmd.parseAsync([name, "0xabc", ...args], { from: "user" }),
+      ).rejects.toThrow()
+    }
+    expect(ctx.mockClient.get).not.toHaveBeenCalled()
+  })
+
+  it("describes account identifiers and wallet expansion caching in help", () => {
+    const cmd = accountsCommand(ctx.getClient, ctx.getFormat)
+    const get = cmd.commands.find(c => c.name() === "get")
+    expect(get?.helpInformation()).toContain(
+      "Wallet address or OpenSea username",
+    )
+    expect(get?.helpInformation()).toMatch(/do not cache\s+expanded responses/)
+  })
+
+  it.each([
+    "followers",
+    "following",
+  ])("validates %s page limits before requesting", async name => {
+    for (const limit of ["0", "101"]) {
+      const cmd = accountsCommand(ctx.getClient, ctx.getFormat)
+      await expect(
+        cmd.parseAsync([name, "alice", "--limit", limit], { from: "user" }),
+      ).rejects.toThrow("--limit must be between 1 and 100")
+    }
+    expect(ctx.mockClient.get).not.toHaveBeenCalled()
+  })
+
+  it.each(["followers", "following"])("forwards %s pagination", async name => {
+    ctx.mockClient.get.mockResolvedValue({})
+    const cmd = accountsCommand(ctx.getClient, ctx.getFormat)
+    await cmd.parseAsync(
+      [name, "alice/name", "--limit", "100", "--next", "a+b"],
+      { from: "user" },
+    )
+    expect(ctx.mockClient.get).toHaveBeenCalledWith(
+      `/api/v2/accounts/alice%2Fname/${name}`,
+      { limit: 100, cursor: "a+b" },
+    )
+  })
+
   it("make-private marks a registered wallet as private", async () => {
     ctx.mockClient.put.mockResolvedValue({
       address: "0xabc",
@@ -230,7 +340,7 @@ describe("accountsCommand", () => {
 
     expect(ctx.mockClient.get).toHaveBeenCalledWith(
       "/api/v2/account/0xabc/portfolio",
-      expect.objectContaining({ chains: "ethereum,base" }),
+      expect.objectContaining({ chains: ["ethereum", "base"] }),
     )
   })
 })

@@ -40,6 +40,34 @@ describe("offersCommand", () => {
     expect(subcommands).toContain("fulfillment-actions")
   })
 
+  it.each([
+    ["all", ["cool-cats"]],
+    ["collection", ["cool-cats"]],
+    ["by-nft", ["cool-cats", "123"]],
+    ["traits", ["cool-cats", "--type", "color"]],
+  ])("validates pagination bounds for %s", async (subcommand, args) => {
+    ctx.mockClient.get.mockResolvedValue({ offers: [] })
+    for (const limit of ["0", "201"]) {
+      const cmd = offersCommand(ctx.getClient, ctx.getFormat)
+      await expect(
+        cmd.parseAsync([subcommand, ...args, "--limit", limit], {
+          from: "user",
+        }),
+      ).rejects.toThrow("--limit must be between 1 and 200")
+      expect(ctx.mockClient.get).not.toHaveBeenCalled()
+    }
+    for (const limit of ["1", "200"]) {
+      const cmd = offersCommand(ctx.getClient, ctx.getFormat)
+      await cmd.parseAsync([subcommand, ...args, "--limit", limit], {
+        from: "user",
+      })
+      expect(ctx.mockClient.get).toHaveBeenLastCalledWith(
+        expect.any(String),
+        expect.objectContaining({ limit: Number(limit) }),
+      )
+    }
+  })
+
   it("all subcommand fetches all offers", async () => {
     ctx.mockClient.get.mockResolvedValue({ offers: [] })
 
@@ -173,11 +201,51 @@ describe("offersCommand", () => {
     )
   })
 
-  it("traits subcommand requires --type or --traits", async () => {
+  it.each([
+    "STRING",
+    "NUMERIC",
+    "MULTI",
+  ])("traits subcommand discovers all %s offers without filters", async mode => {
+    ctx.mockClient.get.mockResolvedValue({ offers: [], next: null })
+    const cmd = offersCommand(ctx.getClient, ctx.getFormat)
+
+    await cmd.parseAsync(
+      [
+        "traits",
+        "cool-cats",
+        "--mode",
+        mode,
+        "--limit",
+        "200",
+        "--next",
+        "a+/=",
+      ],
+      { from: "user" },
+    )
+
+    expect(ctx.mockClient.get).toHaveBeenCalledWith(
+      "/api/v2/offers/collection/cool-cats/traits",
+      {
+        mode,
+        type: undefined,
+        value: undefined,
+        float_value: undefined,
+        int_value: undefined,
+        min_value: undefined,
+        max_value: undefined,
+        traits: undefined,
+        limit: 200,
+        next: "a+/=",
+      },
+    )
+  })
+
+  it("traits subcommand requires --type, --traits, or --mode", async () => {
     const cmd = offersCommand(ctx.getClient, ctx.getFormat)
     await expect(
       cmd.parseAsync(["traits", "cool-cats"], { from: "user" }),
-    ).rejects.toThrow("Provide --type or --traits")
+    ).rejects.toThrow("Provide --type, --traits, or --mode")
+    expect(ctx.mockClient.get).not.toHaveBeenCalled()
   })
 
   it("traits subcommand rejects a non-numeric --min-value", async () => {

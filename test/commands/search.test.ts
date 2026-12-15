@@ -43,7 +43,7 @@ describe("searchCommand", () => {
       "/api/v2/search",
       expect.objectContaining({
         query: "ape",
-        asset_types: "collection,nft",
+        asset_types: ["collection", "nft"],
       }),
     )
   })
@@ -58,7 +58,7 @@ describe("searchCommand", () => {
       "/api/v2/search",
       expect.objectContaining({
         query: "ape",
-        chains: "ethereum,base",
+        chains: ["ethereum", "base"],
       }),
     )
   })
@@ -73,6 +73,28 @@ describe("searchCommand", () => {
       "/api/v2/search",
       expect.objectContaining({ query: "eth", limit: 5 }),
     )
+  })
+
+  it.each(["51", "100"])("rejects limit %s before requesting", async limit => {
+    const cmd = searchCommand(ctx.getClient, ctx.getFormat)
+    await expect(
+      cmd.parseAsync(["ape", "--limit", limit], { from: "user" }),
+    ).rejects.toThrow("--limit must not exceed 50")
+    expect(ctx.mockClient.get).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    "unknown",
+    "collection,",
+    ",nft",
+    "collection, nft",
+    "",
+  ])("rejects invalid asset type list %j before requesting", async types => {
+    const cmd = searchCommand(ctx.getClient, ctx.getFormat)
+    await expect(
+      cmd.parseAsync(["ape", "--types", types], { from: "user" }),
+    ).rejects.toThrow("--types must contain")
+    expect(ctx.mockClient.get).not.toHaveBeenCalled()
   })
 
   it("does not include asset_types or chains when not specified", async () => {
@@ -124,8 +146,8 @@ describe("searchCommand", () => {
 
     expect(ctx.mockClient.get).toHaveBeenCalledWith("/api/v2/search", {
       query: "bored ape",
-      asset_types: "collection,nft",
-      chains: "ethereum",
+      asset_types: ["collection", "nft"],
+      chains: ["ethereum"],
       limit: 10,
     })
   })

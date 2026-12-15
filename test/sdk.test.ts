@@ -1,13 +1,31 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import type { components } from "@opensea/api-types"
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  expectTypeOf,
+  it,
+  vi,
+} from "vitest"
 import { OpenSeaAPIError, OpenSeaClient } from "../src/client.js"
 import { OpenSeaCLI } from "../src/sdk.js"
-import type { Chain } from "../src/types/index.js"
+import type {
+  AccountNftListResponse,
+  AssetEventsResponse,
+  Chain,
+  CollectionPaginatedResponse,
+  ContractResponse,
+  NftListResponse,
+  NftResponse,
+} from "../src/types/index.js"
 
 vi.mock("../src/client.js", async importOriginal => {
   const actual = await importOriginal<typeof import("../src/client.js")>()
   const MockOpenSeaClient = vi.fn()
   MockOpenSeaClient.prototype.get = vi.fn()
   MockOpenSeaClient.prototype.post = vi.fn()
+  MockOpenSeaClient.prototype.patch = vi.fn()
   MockOpenSeaClient.prototype.put = vi.fn()
   MockOpenSeaClient.prototype.delete = vi.fn()
   MockOpenSeaClient.prototype.getDefaultChain = vi.fn(() => "ethereum")
@@ -22,6 +40,7 @@ describe("OpenSeaCLI", () => {
   let sdk: OpenSeaCLI
   let mockGet: ReturnType<typeof vi.fn>
   let mockPost: ReturnType<typeof vi.fn>
+  let mockPatch: ReturnType<typeof vi.fn>
   let mockPut: ReturnType<typeof vi.fn>
   let mockDelete: ReturnType<typeof vi.fn>
 
@@ -29,12 +48,166 @@ describe("OpenSeaCLI", () => {
     sdk = new OpenSeaCLI({ apiKey: "test-key" })
     mockGet = vi.mocked(OpenSeaClient.prototype.get)
     mockPost = vi.mocked(OpenSeaClient.prototype.post)
+    mockPatch = vi.mocked(OpenSeaClient.prototype.patch)
     mockPut = vi.mocked(OpenSeaClient.prototype.put)
     mockDelete = vi.mocked(OpenSeaClient.prototype.delete)
   })
 
   afterEach(() => {
     vi.clearAllMocks()
+  })
+
+  it("declares nullable order page cursors from the spec", () => {
+    expectTypeOf<Awaited<ReturnType<typeof sdk.listings.all>>>().toEqualTypeOf<
+      components["schemas"]["ListingsResponse"]
+    >()
+    expectTypeOf<Awaited<ReturnType<typeof sdk.listings.best>>>().toEqualTypeOf<
+      components["schemas"]["ListingsResponse"]
+    >()
+    expectTypeOf<Awaited<ReturnType<typeof sdk.offers.all>>>().toEqualTypeOf<
+      components["schemas"]["OffersResponse"]
+    >()
+    expectTypeOf<
+      Awaited<ReturnType<typeof sdk.offers.collection>>
+    >().toEqualTypeOf<components["schemas"]["OffersResponse"]>()
+    expectTypeOf<Awaited<ReturnType<typeof sdk.offers.byNFT>>>().toEqualTypeOf<
+      components["schemas"]["OffersResponse"]
+    >()
+    expectTypeOf<Awaited<ReturnType<typeof sdk.offers.traits>>>().toEqualTypeOf<
+      components["schemas"]["OffersResponse"]
+    >()
+  })
+
+  it("uses the generated profile order and favorites responses", () => {
+    expectTypeOf<
+      Awaited<ReturnType<typeof sdk.accounts.profileOffers>>
+    >().toEqualTypeOf<components["schemas"]["OffersResponse"]>()
+    expectTypeOf<
+      Awaited<ReturnType<typeof sdk.accounts.profileOffersReceived>>
+    >().toEqualTypeOf<components["schemas"]["OffersResponse"]>()
+    expectTypeOf<
+      Awaited<ReturnType<typeof sdk.accounts.profileListings>>
+    >().toEqualTypeOf<components["schemas"]["ListingsResponse"]>()
+    expectTypeOf<
+      Awaited<ReturnType<typeof sdk.accounts.profileFavorites>>
+    >().toEqualTypeOf<components["schemas"]["NftListResponse"]>()
+  })
+
+  it("forwards pack rip filters and encodes the account", async () => {
+    await sdk.accounts.packRips("user/1", {
+      category: ["cards", "art"],
+      cursor: "a+b",
+      limit: 50,
+    })
+    expect(mockGet).toHaveBeenCalledWith("/api/v2/account/user%2F1/pack_rips", {
+      category: ["cards", "art"],
+      cursor: "a+b",
+      limit: 50,
+    })
+  })
+
+  it("forwards token group queries and encodes slugs", async () => {
+    await sdk.tokens.groups({ limit: 10, cursor: "a+/=&b" })
+    expect(mockGet).toHaveBeenCalledWith("/api/v2/token-groups", {
+      limit: 10,
+      cursor: "a+/=&b",
+    })
+    await sdk.tokens.group("eth/?&")
+    expect(mockGet).toHaveBeenCalledWith("/api/v2/token-groups/eth%2F%3F%26")
+  })
+
+  it("forwards profile operations and encodes shelf identifiers", async () => {
+    await sdk.profile.settings({ displayName: "Alice" })
+    expect(mockPatch).toHaveBeenCalledWith("/api/v2/profile", {
+      displayName: "Alice",
+    })
+    await sdk.profile.claimUsername({ username: "alice" })
+    expect(mockPost).toHaveBeenCalledWith("/api/v2/profile/username", {
+      username: "alice",
+    })
+    await sdk.profile.createImageUpload({
+      imageType: "profile_picture",
+      contentType: "image/png",
+    })
+    expect(mockPost).toHaveBeenCalledWith("/api/v2/profile/images", {
+      imageType: "profile_picture",
+      contentType: "image/png",
+    })
+    const nft = { chain: "ethereum", contractAddress: "0xabc", tokenId: "1" }
+    await sdk.profile.setNftPfp(nft)
+    expect(mockPost).toHaveBeenCalledWith("/api/v2/profile/nft-pfp", nft)
+    await sdk.profile.clearNftPfp()
+    expect(mockDelete).toHaveBeenCalledWith("/api/v2/profile/nft-pfp")
+    await sdk.profile.shelves("alice&bob")
+    expect(mockGet).toHaveBeenCalledWith("/api/v2/profile/shelves", {
+      address: "alice&bob",
+    })
+    const shelf = {
+      title: "Favorites",
+      items: [{ chain: "ethereum", contract_address: "0xabc", token_id: "1" }],
+    }
+    await sdk.profile.createShelf(shelf)
+    expect(mockPost).toHaveBeenCalledWith("/api/v2/profile/shelves", shelf)
+    await sdk.profile.reorderShelves({ shelf_ids: ["a"] })
+    expect(mockPatch).toHaveBeenCalledWith("/api/v2/profile/shelves", {
+      shelf_ids: ["a"],
+    })
+    await sdk.profile.updateShelf("a/b", { title: "Updated" })
+    expect(mockPatch).toHaveBeenCalledWith("/api/v2/profile/shelves/a%2Fb", {
+      title: "Updated",
+    })
+    await sdk.profile.deleteShelf("a/b")
+    expect(mockDelete).toHaveBeenCalledWith("/api/v2/profile/shelves/a%2Fb")
+  })
+
+  it("encodes watchlist addresses and returns responses", async () => {
+    mockGet.mockResolvedValue({ next: null })
+    await expect(sdk.accounts.tokenWatchlist("wallet/1")).resolves.toEqual({
+      next: null,
+    })
+    expect(mockGet).toHaveBeenLastCalledWith(
+      "/api/v2/account/wallet%2F1/token_watchlist",
+    )
+    await expect(sdk.accounts.perpetualWatchlist("wallet/1")).resolves.toEqual({
+      next: null,
+    })
+    expect(mockGet).toHaveBeenLastCalledWith(
+      "/api/v2/account/wallet%2F1/perpetual_watchlist",
+    )
+  })
+
+  it("forwards watchlist writes and returns their responses", async () => {
+    const body = { type: "COLLECTION" as const, slug: "cats" }
+    mockPost.mockResolvedValue({ success: true })
+    mockDelete.mockResolvedValue({ success: false })
+    await expect(sdk.accounts.addWatchlistEntry(body)).resolves.toEqual({
+      success: true,
+    })
+    expect(mockPost).toHaveBeenCalledWith("/api/v2/watchlist", body)
+    await expect(sdk.accounts.removeWatchlistEntry(body)).resolves.toEqual({
+      success: false,
+    })
+    expect(mockDelete).toHaveBeenCalledWith("/api/v2/watchlist", body)
+  })
+
+  it("forwards saved-tool requests and cursor queries", async () => {
+    const query = { toolkit_name: "a&b", limit: 10, cursor: "a+/=" }
+    const tool = {
+      registry_chain: "8453",
+      registry_addr: "0xabc",
+      tool_id: "1",
+      toolkit_name: "a&b",
+    }
+    await sdk.tools.listSaved(query)
+    expect(mockGet).toHaveBeenCalledWith("/api/v2/saved-tools", query)
+    await sdk.tools.save(tool)
+    expect(mockPost).toHaveBeenCalledWith("/api/v2/saved-tools", tool)
+    await sdk.tools.removeSaved(tool)
+    expect(mockDelete).toHaveBeenCalledWith(
+      "/api/v2/saved-tools",
+      undefined,
+      tool,
+    )
   })
 
   describe("constructor", () => {
@@ -78,6 +251,46 @@ describe("OpenSeaCLI", () => {
   })
 
   describe("collections", () => {
+    it("uses the generated collection list response", () => {
+      expectTypeOf<
+        Awaited<ReturnType<OpenSeaCLI["collections"]["list"]>>
+      >().toEqualTypeOf<CollectionPaginatedResponse>()
+    })
+
+    it("forwards collection updates and encodes upload paths", async () => {
+      const modification = { name: "New name" }
+      const metadata = { hero: null }
+      mockPatch.mockResolvedValue({ ok: true })
+      mockPost.mockResolvedValue({ token: "upload" })
+      await expect(
+        sdk.collections.modify("cats/1", modification),
+      ).resolves.toEqual({ ok: true })
+      expect(mockPatch).toHaveBeenLastCalledWith(
+        "/api/v2/collections/cats%2F1",
+        modification,
+      )
+      await sdk.collections.updateMetadata("cats/1", metadata)
+      expect(mockPatch).toHaveBeenLastCalledWith(
+        "/api/v2/collections/cats%2F1/metadata",
+        metadata,
+      )
+      await sdk.collections.setVisibility("cats/1", { hidden: false })
+      expect(mockPatch).toHaveBeenLastCalledWith(
+        "/api/v2/collections/cats%2F1/visibility",
+        { hidden: false },
+      )
+      await expect(
+        sdk.collections.createImageUpload(
+          "cats/1",
+          "banner_image",
+          "image/png",
+        ),
+      ).resolves.toEqual({ token: "upload" })
+      expect(mockPost).toHaveBeenLastCalledWith(
+        "/api/v2/collections/cats%2F1/images/banner_image?content_type=image%2Fpng",
+      )
+    })
+
     it("get calls correct endpoint", async () => {
       mockGet.mockResolvedValue({ name: "Test" })
       const result = await sdk.collections.get("test-slug")
@@ -140,7 +353,7 @@ describe("OpenSeaCLI", () => {
       })
       expect(mockGet).toHaveBeenCalledWith("/api/v2/collections/trending", {
         timeframe: "seven_days",
-        chains: "ethereum,base",
+        chains: ["ethereum", "base"],
         category: "pfps",
         limit: 10,
         cursor: undefined,
@@ -174,7 +387,7 @@ describe("OpenSeaCLI", () => {
       ).resolves.toBe(ranked)
       expect(mockGet).toHaveBeenCalledWith("/api/v2/pfp/top-collections", {
         limit: 10,
-        chains: "base",
+        chains: ["base"],
       })
     })
 
@@ -187,7 +400,7 @@ describe("OpenSeaCLI", () => {
       })
       expect(mockGet).toHaveBeenCalledWith(
         "/api/v2/pfp/top-collections",
-        expect.objectContaining({ chains: "base,ethereum,shape" }),
+        expect.objectContaining({ chains: ["base", "ethereum", "shape"] }),
       )
     })
 
@@ -200,7 +413,7 @@ describe("OpenSeaCLI", () => {
       })
       expect(mockGet).toHaveBeenCalledWith("/api/v2/collections/top", {
         sort_by: "one_day_volume",
-        chains: "ethereum",
+        chains: ["ethereum"],
         category: undefined,
         limit: 50,
         cursor: undefined,
@@ -209,6 +422,34 @@ describe("OpenSeaCLI", () => {
   })
 
   describe("drops", () => {
+    it("forwards wallet-authenticated editor requests with encoded paths", async () => {
+      const slug = "drop/slug"
+      const prefix = "/api/v2/drops/drop%2Fslug"
+      const edits = { stages: [] }
+      const allowlist = { allowlist_file_token: "token" }
+      const item = { name: "name", media_token: "token" }
+      const selfMintItem = { ...item, supply: "1" }
+      await sdk.drops.eligibility(slug)
+      expect(mockGet).toHaveBeenCalledWith(`${prefix}/eligibility`)
+      await sdk.drops.saveEdits(slug, edits)
+      expect(mockPost).toHaveBeenCalledWith(prefix, edits)
+      await sdk.drops.createAllowlistUpload(slug)
+      expect(mockPost).toHaveBeenCalledWith(`${prefix}/allowlist`)
+      await sdk.drops.validateAllowlist(slug, allowlist)
+      expect(mockPost).toHaveBeenCalledWith(
+        `${prefix}/allowlist/validate`,
+        allowlist,
+      )
+      await sdk.drops.savePrerevealItem(slug, item)
+      expect(mockPost).toHaveBeenCalledWith(`${prefix}/prereveal-item`, item)
+      await sdk.drops.saveItem(slug, selfMintItem)
+      expect(mockPost).toHaveBeenCalledWith(`${prefix}/items`, selfMintItem)
+      await sdk.drops.updateSelfMintItem(slug, "id/?", item)
+      expect(mockPut).toHaveBeenCalledWith(`${prefix}/items/id%2F%3F`, item)
+      await sdk.drops.updateItem(slug, "id/?", item)
+      expect(mockPatch).toHaveBeenCalledWith(`${prefix}/items/id%2F%3F`, item)
+    })
+
     it("list calls correct endpoint", async () => {
       mockGet.mockResolvedValue({ drops: [] })
       await sdk.drops.list({ type: "upcoming", limit: 10 })
@@ -237,6 +478,21 @@ describe("OpenSeaCLI", () => {
       expect(mockPost).toHaveBeenCalledWith("/api/v2/drops/cool-cats/mint", {
         minter: "0xabc",
         quantity: 2,
+      })
+    })
+
+    it("mint forwards stage and price safeguards", async () => {
+      mockPost.mockResolvedValue({})
+      await sdk.drops.mint("cool", {
+        minter: "0xm",
+        expectedStageUuid: "stage-1",
+        maxMintPrice: "0",
+      })
+      expect(mockPost).toHaveBeenCalledWith("/api/v2/drops/cool/mint", {
+        minter: "0xm",
+        quantity: 1,
+        expected_stage_uuid: "stage-1",
+        max_mint_price: "0",
       })
     })
 
@@ -470,6 +726,19 @@ describe("OpenSeaCLI", () => {
       )
     })
 
+    it("uses the spec response types for NFT reads", () => {
+      expectTypeOf(sdk.nfts.get).returns.toEqualTypeOf<Promise<NftResponse>>()
+      expectTypeOf(sdk.nfts.listByCollection).returns.toEqualTypeOf<
+        Promise<NftListResponse>
+      >()
+      expectTypeOf(sdk.nfts.listByContract).returns.toEqualTypeOf<
+        Promise<NftListResponse>
+      >()
+      expectTypeOf(sdk.nfts.listByAccount).returns.toEqualTypeOf<
+        Promise<AccountNftListResponse>
+      >()
+    })
+
     it("listByCollection calls correct endpoint", async () => {
       mockGet.mockResolvedValue({ nfts: [] })
       await sdk.nfts.listByCollection("slug", { limit: 5 })
@@ -550,13 +819,25 @@ describe("OpenSeaCLI", () => {
       )
     })
 
-    it("refresh calls correct endpoint with POST", async () => {
-      mockPost.mockResolvedValue(undefined)
-      await sdk.nfts.refresh("ethereum", "0xabc", "1")
+    it("refresh returns the API response from POST", async () => {
+      mockPost.mockResolvedValue("Successfully queued metadata refresh")
+      const response: string = await sdk.nfts.refresh("ethereum", "0xabc", "1")
+      expect(response).toBe("Successfully queued metadata refresh")
       expect(mockPost).toHaveBeenCalledWith(
         "/api/v2/chain/ethereum/contract/0xabc/nfts/1/refresh",
         undefined,
         {},
+      )
+    })
+
+    it("refresh preserves an explicitly false cache option", async () => {
+      await sdk.nfts.refresh("ethereum", "0xabc", "1", {
+        ignoreCachedItemUrls: false,
+      })
+      expect(mockPost).toHaveBeenCalledWith(
+        "/api/v2/chain/ethereum/contract/0xabc/nfts/1/refresh",
+        undefined,
+        { ignoreCachedItemUrls: false },
       )
     })
 
@@ -570,6 +851,17 @@ describe("OpenSeaCLI", () => {
         undefined,
         { ignoreCachedItemUrls: true },
       )
+    })
+
+    it("uses the contract response schema for contract details", () => {
+      expectTypeOf(sdk.nfts.getContract).returns.toEqualTypeOf<
+        Promise<ContractResponse>
+      >()
+      expectTypeOf<ContractResponse>().toEqualTypeOf<
+        Omit<components["schemas"]["ContractResponse"], "collection"> & {
+          collection: string | null
+        }
+      >()
     })
 
     it("getContract calls correct endpoint", async () => {
@@ -926,6 +1218,30 @@ describe("OpenSeaCLI", () => {
       expect(result).toBe(response)
     })
 
+    it("cancel sends the optional signature without changing its casing", async () => {
+      const response = { last_signature_issued_valid_until: "0" }
+      mockPost.mockResolvedValue(response)
+      const request = { offererSignature: "0xsigned" }
+      const result = await sdk.orders.cancel(
+        "base/1",
+        "0xp/2",
+        "0xh/3",
+        request,
+      )
+      expect(mockPost).toHaveBeenCalledWith(
+        "/api/v2/orders/chain/base%2F1/protocol/0xp%2F2/0xh%2F3/cancel",
+        request,
+      )
+      expect(result).toBe(response)
+      await sdk.orders.cancel("base", "0xprotocol", "0xhash")
+      expect(mockPost).toHaveBeenLastCalledWith(
+        "/api/v2/orders/chain/base/protocol/0xprotocol/0xhash/cancel",
+        undefined,
+      )
+      await expect(sdk.orders.cancel("base", "..", "0xhash")).rejects.toThrow()
+      expect(mockPost).toHaveBeenCalledTimes(2)
+    })
+
     it("cancelActions calls the order cancellation action endpoint", async () => {
       mockPost.mockResolvedValue({ steps: [] })
       const request = { address: "MakerBase58Address" }
@@ -955,6 +1271,34 @@ describe("OpenSeaCLI", () => {
         limit: 10,
         next: undefined,
       })
+    })
+
+    it("uses the spec response for every events method", () => {
+      expectTypeOf(sdk.events.list).returns.toEqualTypeOf<
+        Promise<AssetEventsResponse>
+      >()
+      expectTypeOf(sdk.events.byAccount).returns.toEqualTypeOf<
+        Promise<AssetEventsResponse>
+      >()
+      expectTypeOf(sdk.events.byCollection).returns.toEqualTypeOf<
+        Promise<AssetEventsResponse>
+      >()
+      expectTypeOf(sdk.events.byNFT).returns.toEqualTypeOf<
+        Promise<AssetEventsResponse>
+      >()
+    })
+
+    it("forwards multiple event types on each method", async () => {
+      mockGet.mockResolvedValue({ asset_events: [] })
+      const eventType = ["sale", "transfer"] as const
+      await sdk.events.list({ eventType: [...eventType] })
+      await sdk.events.byAccount("0xabc", { eventType: [...eventType] })
+      await sdk.events.byCollection("slug", { eventType: [...eventType] })
+      await sdk.events.byNFT("ethereum", "0xabc", "1", {
+        eventType: [...eventType],
+      })
+      for (const call of mockGet.mock.calls)
+        expect(call[1].event_type).toEqual(eventType)
     })
 
     it("list with no options", async () => {
@@ -1044,6 +1388,20 @@ describe("OpenSeaCLI", () => {
       )
     })
 
+    it("confirms and revokes by account id", async () => {
+      await sdk.agent.confirm({ accountId: "id/1" }, "OWNER")
+      expect(mockPost).toHaveBeenCalledWith(
+        "/api/v2/accounts/agent-relationships/confirm",
+        { counterparty_account_id: "id/1", caller_role: "OWNER" },
+      )
+      await sdk.agent.revoke({ accountId: "id/1" }, "AGENT")
+      expect(mockDelete).toHaveBeenCalledWith(
+        "/api/v2/accounts/agent-relationships",
+        undefined,
+        { counterparty_account_id: "id/1", caller_role: "AGENT" },
+      )
+    })
+
     it("confirm posts to the confirm sub-path", async () => {
       mockPost.mockResolvedValue({ relation: {}, created: false })
       await sdk.agent.confirm("0xagent", "OWNER")
@@ -1092,6 +1450,39 @@ describe("OpenSeaCLI", () => {
       await sdk.accounts.resolve("vitalik.eth")
       expect(mockGet).toHaveBeenCalledWith(
         "/api/v2/accounts/resolve/vitalik.eth",
+      )
+    })
+
+    it("forwards social account operations and pagination with encoded identifiers", async () => {
+      await sdk.accounts.relationship("alice/name")
+      expect(mockGet).toHaveBeenCalledWith(
+        "/api/v2/accounts/alice%2Fname/relationship",
+      )
+      await sdk.accounts.followers("alice/name", { limit: 20, cursor: "a+b" })
+      expect(mockGet).toHaveBeenCalledWith(
+        "/api/v2/accounts/alice%2Fname/followers",
+        { limit: 20, cursor: "a+b" },
+      )
+      await sdk.accounts.following("alice/name", { cursor: "a/b" })
+      expect(mockGet).toHaveBeenCalledWith(
+        "/api/v2/accounts/alice%2Fname/following",
+        { cursor: "a/b" },
+      )
+      await sdk.accounts.follow("alice/name")
+      expect(mockPost).toHaveBeenCalledWith(
+        "/api/v2/accounts/alice%2Fname/follow",
+      )
+      await sdk.accounts.unfollow("alice/name")
+      expect(mockDelete).toHaveBeenCalledWith(
+        "/api/v2/accounts/alice%2Fname/follow",
+      )
+      await sdk.accounts.watch("alice/name")
+      expect(mockPost).toHaveBeenCalledWith(
+        "/api/v2/accounts/alice%2Fname/watch",
+      )
+      await sdk.accounts.unwatch("alice/name")
+      expect(mockDelete).toHaveBeenCalledWith(
+        "/api/v2/accounts/alice%2Fname/watch",
       )
     })
 
@@ -1156,7 +1547,7 @@ describe("OpenSeaCLI", () => {
       await sdk.tokens.trending({ limit: 10, chains: ["ethereum", "base"] })
       expect(mockGet).toHaveBeenCalledWith("/api/v2/tokens/trending", {
         limit: 10,
-        chains: "ethereum,base",
+        chains: ["ethereum", "base"],
         cursor: undefined,
       })
     })
@@ -1183,10 +1574,14 @@ describe("OpenSeaCLI", () => {
 
     it("top maps next option to cursor param", async () => {
       mockGet.mockResolvedValue({ tokens: [] })
-      await sdk.tokens.top({ limit: 5, next: "cursor2" })
+      await sdk.tokens.top({
+        limit: 5,
+        chains: ["base", "ethereum"],
+        next: "cursor2",
+      })
       expect(mockGet).toHaveBeenCalledWith("/api/v2/tokens/top", {
         limit: 5,
-        chains: undefined,
+        chains: ["base", "ethereum"],
         cursor: "cursor2",
       })
     })
@@ -1281,8 +1676,8 @@ describe("OpenSeaCLI", () => {
       })
       expect(mockGet).toHaveBeenCalledWith("/api/v2/search", {
         query: "mfers",
-        asset_types: "collection,nft",
-        chains: "ethereum",
+        asset_types: ["collection", "nft"],
+        chains: ["ethereum"],
         limit: 5,
       })
       expect(result).toEqual(mockResponse)
@@ -1307,7 +1702,7 @@ describe("OpenSeaCLI", () => {
       expect(mockGet).toHaveBeenCalledWith("/api/v2/search", {
         query: "ape",
         asset_types: undefined,
-        chains: "ethereum,base",
+        chains: ["ethereum", "base"],
         limit: undefined,
       })
     })
@@ -1355,7 +1750,7 @@ describe("OpenSeaCLI", () => {
       expect(mockGet).toHaveBeenCalledWith("/api/v2/tools/search", {
         query: "nft appraiser",
         registry_chain: "8453",
-        tags: "nft,defi",
+        tags: ["nft", "defi"],
         access_type: "open",
         creator: "0x1234",
         sort_by: "newest",
@@ -1611,7 +2006,10 @@ describe("OpenSeaCLI", () => {
       expect(result.transactions[0].chain).toBe("ethereum")
     })
 
-    it("includes recipient when provided", async () => {
+    it.each([
+      "0xrecipient",
+      null,
+    ])("includes recipient %s when provided", async recipient => {
       mockPost.mockResolvedValue({ transactions: [] })
       await sdk.listings.crossChainFulfillmentData({
         listings: [
@@ -1624,12 +2022,12 @@ describe("OpenSeaCLI", () => {
         fulfillerAddress: "0xbuyer",
         paymentChain: "base",
         paymentTokenAddress: "0x0000000000000000000000000000000000000000",
-        recipient: "0xrecipient",
+        recipient,
       })
       expect(mockPost).toHaveBeenCalledWith(
         "/api/v2/listings/cross_chain_fulfillment_data",
         expect.objectContaining({
-          recipient: "0xrecipient",
+          recipient,
         }),
       )
     })

@@ -39,11 +39,28 @@ describe("eventsCommand", () => {
     expect(ctx.mockClient.get).toHaveBeenCalledWith(
       "/api/v2/events",
       expect.objectContaining({
-        event_type: "sale",
+        event_type: ["sale"],
         limit: 5,
       }),
     )
     expect(ctx.mockClient.get.mock.calls[0][1]).not.toHaveProperty("chain")
+  })
+
+  it.each([
+    ["list"],
+    ["by-account", "0xabc"],
+    ["by-collection", "cool-cats"],
+    ["by-nft", "ethereum", "0xabc", "1"],
+  ])("%s forwards multiple event types", async (...argv) => {
+    ctx.mockClient.get.mockResolvedValue({ asset_events: [] })
+    const cmd = eventsCommand(ctx.getClient, ctx.getFormat)
+    await cmd.parseAsync([...argv, "--event-type", "sale,transfer"], {
+      from: "user",
+    })
+    expect(ctx.mockClient.get.mock.calls[0][1].event_type).toEqual([
+      "sale",
+      "transfer",
+    ])
   })
 
   it("list subcommand refuses --chain instead of sending an ignored filter", async () => {
@@ -99,7 +116,7 @@ describe("eventsCommand", () => {
 
     expect(ctx.mockClient.get).toHaveBeenCalledWith(
       "/api/v2/events/accounts/0xabc",
-      expect.objectContaining({ event_type: "transfer" }),
+      expect.objectContaining({ event_type: ["transfer"] }),
     )
   })
 
@@ -152,7 +169,7 @@ describe("eventsCommand", () => {
 
     expect(ctx.mockClient.get).toHaveBeenCalledWith(
       "/api/v2/events/chain/ethereum/contract/0xabc/nfts/1",
-      expect.objectContaining({ event_type: "sale" }),
+      expect.objectContaining({ event_type: ["sale"] }),
     )
   })
 

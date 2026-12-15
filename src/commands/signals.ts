@@ -30,6 +30,12 @@ function addSubjectOptions(cmd: Command): Command {
 }
 
 function subjectParams(options: SubjectOptions) {
+  const { chain, contract, tokenId, collection } = options
+  if (collection ? chain || contract || tokenId : !chain || !contract) {
+    throw new Error(
+      "Specify --collection alone, or both --chain and --contract (optionally with --token-id)",
+    )
+  }
   return {
     chain: options.chain,
     contract: options.contract,
@@ -70,10 +76,15 @@ export function signalsCommand(
     "Number of results (max 100)",
   ).action(
     async (options: SubjectOptions & { limit: string; next?: string }) => {
+      const subject = subjectParams(options)
+      const limit = parseIntOption(options.limit, "--limit")
+      if (limit < 1 || limit > 100) {
+        throw new Error("--limit must be between 1 and 100")
+      }
       const client = getClient()
       await outputGet(client, getFormat(), "/api/v2/signals", {
-        ...subjectParams(options),
-        limit: parseIntOption(options.limit, "--limit"),
+        ...subject,
+        limit,
         cursor: options.next,
       })
     },
@@ -94,12 +105,12 @@ export function signalsCommand(
     async (
       options: SubjectOptions & { text: string; authorAddress?: string },
     ) => {
-      const client = getClient()
       const body: CreateSignalRequest = {
         text: options.text,
         author_address: options.authorAddress,
         ...subjectParams(options),
       }
+      const client = getClient()
       const result = await client.post<SignalMutationResponse>(
         "/api/v2/signals",
         body,

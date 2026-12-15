@@ -127,6 +127,20 @@ export function nftsCommand(
       )
     })
 
+  cmd
+    .command("collection")
+    .description("Get the collection containing an NFT")
+    .argument("<chain>", "Chain (e.g. ethereum, base)")
+    .argument("<contract>", "Contract address")
+    .argument("<token-id>", "Token ID")
+    .action(async (chain: string, contract: string, tokenId: string) => {
+      await outputGet(
+        getClient(),
+        getFormat(),
+        `/api/v2/chain/${pathSegment(chain)}/contract/${pathSegment(contract)}/nfts/${pathSegment(tokenId)}/collection`,
+      )
+    })
+
   addTraitsOption(
     addPaginationOptions(
       cmd
@@ -413,6 +427,20 @@ export function nftsCommand(
       )
     },
   )
+
+  cmd
+    .command("metadata")
+    .description("Get detailed metadata for an NFT")
+    .argument("<chain>", "Chain")
+    .argument("<contract>", "Contract address")
+    .argument("<token-id>", "Token ID")
+    .action(async (chain: string, contract: string, tokenId: string) => {
+      await outputGet(
+        getClient(),
+        getFormat(),
+        `/api/v2/metadata/${pathSegment(chain)}/${pathSegment(contract)}/${pathSegment(tokenId)}`,
+      )
+    })
 
   cmd
     .command("refresh")

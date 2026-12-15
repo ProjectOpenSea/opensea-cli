@@ -93,31 +93,59 @@ export function agentCommand(
   /** POST a proposal or a confirmation, resolving the counterparty first. */
   async function postRelationship(
     path: string,
-    identifier: string,
+    identifier: string | undefined,
     role: AgentRelationshipRole,
+    accountId?: string,
   ) {
     const client = getClient()
-    const counterpartyAddress = await resolveCounterparty(client, identifier)
+    const counterparty = await resolveRelationshipTarget(
+      client,
+      identifier,
+      accountId,
+    )
     const result = await client.post<AgentRelationshipMutationResponse>(path, {
-      counterparty_address: counterpartyAddress,
+      ...counterparty,
       caller_role: role,
     })
     console.log(formatOutput(result, getFormat()))
   }
 
+  async function resolveRelationshipTarget(
+    client: OpenSeaClient,
+    identifier?: string,
+    accountId?: string,
+  ) {
+    if (Boolean(identifier) === Boolean(accountId)) {
+      throw new Error("Provide either an identifier or --account-id")
+    }
+    return accountId
+      ? { counterparty_account_id: accountId }
+      : {
+          counterparty_address: await resolveCounterparty(
+            client,
+            identifier as string,
+          ),
+        }
+  }
+
   async function revokeRelationship(
-    identifier: string,
+    identifier: string | undefined,
     role: AgentRelationshipRole,
+    accountId?: string,
   ) {
     const client = getClient()
-    const counterpartyAddress = await resolveCounterparty(client, identifier)
+    const counterparty = await resolveRelationshipTarget(
+      client,
+      identifier,
+      accountId,
+    )
     // Query parameters, not a body: fetch, OkHttp and urllib all drop
     // DELETE bodies by default and proxies may strip them.
     const result = await client.delete<AgentRelationshipRemovalResponse>(
       RELATIONSHIPS_PATH,
       undefined,
       {
-        counterparty_address: counterpartyAddress,
+        ...counterparty,
         caller_role: role,
       },
     )
@@ -206,10 +234,23 @@ export function agentCommand(
         "(requires write:wallets). As the owner, `agent accept` is this " +
         "call with --role OWNER.",
     )
-    .argument("<identifier>", COUNTERPARTY_DESCRIPTION)
+    .argument("[identifier]", COUNTERPARTY_DESCRIPTION)
+    .option(
+      "--account-id <id>",
+      "The other party's account id, instead of an identifier",
+    )
     .requiredOption("--role <role>", ROLE_DESCRIPTION)
-    .action((identifier: string, options: { role: string }) =>
-      postRelationship(CONFIRM_PATH, identifier, parseRole(options.role)),
+    .action(
+      (
+        identifier: string | undefined,
+        options: { role: string; accountId?: string },
+      ) =>
+        postRelationship(
+          CONFIRM_PATH,
+          identifier,
+          parseRole(options.role),
+          options.accountId,
+        ),
     )
 
   cmd
@@ -220,10 +261,22 @@ export function agentCommand(
         "`removed` is false when no such relationship existed. " +
         "As the owner, `agent remove` is this call with --role OWNER.",
     )
-    .argument("<identifier>", COUNTERPARTY_DESCRIPTION)
+    .argument("[identifier]", COUNTERPARTY_DESCRIPTION)
+    .option(
+      "--account-id <id>",
+      "The other party's account id, instead of an identifier",
+    )
     .requiredOption("--role <role>", ROLE_DESCRIPTION)
-    .action((identifier: string, options: { role: string }) =>
-      revokeRelationship(identifier, parseRole(options.role)),
+    .action(
+      (
+        identifier: string | undefined,
+        options: { role: string; accountId?: string },
+      ) =>
+        revokeRelationship(
+          identifier,
+          parseRole(options.role),
+          options.accountId,
+        ),
     )
 
   cmd

@@ -723,6 +723,27 @@ describe("planActionSteps", () => {
     delete (step.buyItemAction.transaction as { value?: string }).value
     expect(planActionSteps([step], ACCOUNT)[0]).toMatchObject({ value: "0" })
   })
+
+  it("refuses an NFT operator approval labeled as payment approval", () => {
+    const step = paymentApprovalStep()
+    step.paymentApprovalAction.transaction.data = setApprovalForAllCalldata(
+      CONDUIT,
+      true,
+    )
+    expect(() =>
+      planActionSteps([step, buyStep()], ACCOUNT, {
+        fulfillmentAction: "buyItemAction",
+      }),
+    ).toThrow("a payment approval must call approve(address,uint256)")
+  })
+
+  it("refuses a listing fulfillment plan with only an approval", () => {
+    expect(() =>
+      planActionSteps([paymentApprovalStep()], ACCOUNT, {
+        fulfillmentAction: "buyItemAction",
+      }),
+    ).toThrow("Refusing to run approvals without a buyItemAction step")
+  })
 })
 
 describe("planSwapTransactions", () => {
@@ -749,10 +770,39 @@ describe("planSwapTransactions", () => {
     expect(steps[1]).toMatchObject({ to: SEAPORT, value: "5" })
   })
 
+  it("accepts equivalent decimal and hex values and retains a missing gas estimate", () => {
+    const [step] = planSwapTransactions(
+      [{ ...seaportTx, value_hex: "0x5", gas_limit: null }],
+      ACCOUNT,
+      WETH,
+    )
+    expect(step.value).toBe("5")
+    expect(step.gas).toBeUndefined()
+  })
+
+  it("refuses inconsistent decimal and hex values", () => {
+    expect(() =>
+      planSwapTransactions([{ ...seaportTx, value_hex: "0x6" }], ACCOUNT, WETH),
+    ).toThrow("value and value_hex do not match")
+  })
+
   it("refuses a transaction to a bridge or swap router", () => {
     expect(() =>
       planSwapTransactions([{ ...seaportTx, to: ATTACKER }], ACCOUNT, WETH),
     ).toThrow("Refusing transaction 1: 'to'")
+  })
+
+  it("refuses an NFT operator approval sent to the payment token", () => {
+    expect(() =>
+      planSwapTransactions(
+        [
+          { ...approvalTx, data: setApprovalForAllCalldata(CONDUIT, true) },
+          seaportTx,
+        ],
+        ACCOUNT,
+        WETH,
+      ),
+    ).toThrow("is not Seaport")
   })
 
   it("refuses an approval of a token other than the payment token", () => {
@@ -763,7 +813,21 @@ describe("planSwapTransactions", () => {
 
   it("refuses Solana transactions, unknown chains and empty responses", () => {
     expect(() =>
-      planSwapTransactions([{ ...seaportTx, svm: {} }], ACCOUNT, WETH),
+      planSwapTransactions(
+        [
+          {
+            ...seaportTx,
+            svm: {
+              address_lookup_tables: [],
+              from: "payer",
+              instructions: [],
+              requires_jito_bundle: false,
+            },
+          },
+        ],
+        ACCOUNT,
+        WETH,
+      ),
     ).toThrow("not an EVM transaction")
     expect(() =>
       planSwapTransactions([{ ...seaportTx, chain: "nowhere" }], ACCOUNT, WETH),

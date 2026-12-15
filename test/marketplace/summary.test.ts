@@ -125,7 +125,7 @@ describe("summarizePlan", () => {
       lookup,
     )
     expect(summary.steps[0]).toMatchObject({
-      description: `Buy 1 x ${NFT} #7 for 1 ETH through Seaport; the NFTs go to ${ACCOUNT}, the recipient requested`,
+      description: `Buy 1 x ${NFT} #7 for 1 ETH through Seaport; requested NFT recipient (not verified from calldata): ${ACCOUNT}`,
       to: SEAPORT,
       value: "1 ETH",
     })
@@ -139,7 +139,7 @@ describe("summarizePlan", () => {
       { recipient: FEE_RECIPIENT },
     )
     expect(summary.steps[0].description).toBe(
-      `Buy 1 x ${NFT} #7 for 1 ETH through Seaport; the NFTs go to ${FEE_RECIPIENT}, the recipient requested`,
+      `Buy 1 x ${NFT} #7 for 1 ETH through Seaport; requested NFT recipient (not verified from calldata): ${FEE_RECIPIENT}`,
     )
   })
 
@@ -483,7 +483,7 @@ describe("summarizePlan", () => {
     expect(summary.to_addresses).toEqual([WETH, SEAPORT])
     expect(summary.warnings).toEqual(["1 listing became unavailable"])
     expect(summary.steps[1].description).toBe(
-      `Fulfill through Seaport; the NFTs go to ${ACCOUNT}, the recipient requested`,
+      `Fulfill through Seaport; requested NFT recipient (not verified from calldata): ${ACCOUNT}`,
     )
   })
 

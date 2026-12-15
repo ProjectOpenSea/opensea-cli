@@ -20,7 +20,7 @@ import {
 import { resolveQuantity, SwapsAPI } from "../sdk.js"
 import { swapQuoteParams } from "../swap-quote.js"
 import { loadOrCreateQuoteKey, readQuoteKey } from "../swap-quote-key.js"
-import type { SwapQuoteOptions } from "../types/api.js"
+import type { SwapExecuteRequest, SwapQuoteOptions } from "../types/api.js"
 import type { WalletProvider } from "../wallet/index.js"
 import {
   createWalletForProvider,
@@ -134,6 +134,21 @@ export function swapsCommand(
         )
       },
     )
+
+  cmd
+    .command("multi-asset-quote")
+    .description(
+      "Get unsigned transactions for a multi-asset swap without signing or submitting them",
+    )
+    .requiredOption("--request <file>", "Path to a JSON swap request body")
+    .action(async (options: { request: string }) => {
+      const request = readJsonBodyOption<SwapExecuteRequest>(
+        options.request,
+        "--request",
+      )
+      const result = await new SwapsAPI(getClient()).executeMulti(request)
+      console.log(formatOutput(result, getFormat()))
+    })
 
   cmd
     .command("execute")

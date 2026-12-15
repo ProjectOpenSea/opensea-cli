@@ -362,7 +362,7 @@ describe("marketplace --send and --dry-run", () => {
     )
   })
 
-  it("offers fulfillment-actions --send refuses an approval for a token the plan does not spend", async () => {
+  it("offers fulfillment-actions --send refuses a payment approval even with the unlimited approval flag", async () => {
     const wallet = createMockWallet()
     walletMock.createWalletFromEnv.mockReturnValue(wallet)
     ctx.mockClient.post.mockResolvedValueOnce({
@@ -400,11 +400,12 @@ describe("marketplace --send and --dry-run", () => {
           }),
           "--send",
           "--yes",
+          "--allow-unlimited-approval",
         ],
         { from: "user" },
       ),
     ).rejects.toThrow(
-      `Refusing step 1 (paymentApprovalAction) approves ${CONDUIT} for ${(1n << 256n) - 1n} base units of ${WETH}, but how much of it the plan spends could not be determined. Pass --allow-unlimited-approval to send it anyway.`,
+      "Refusing step 1 (paymentApprovalAction): this request only accepts acceptOfferAction and itemApprovalAction",
     )
     expect(wallet.sendTransaction).not.toHaveBeenCalled()
   })
@@ -521,8 +522,34 @@ describe("marketplace --send and --dry-run", () => {
     expect(
       vi.mocked(console.error).mock.calls.map(c => String(c[0])),
     ).toContain(
-      `Step 1/1: Buy 1 x 0x3333333333333333333333333333333333333333 #7 for 1 ETH through Seaport; the NFTs go to ${ACCOUNT}, the recipient requested (to ${SEAPORT}, value 1 ETH)`,
+      `Step 1/1: Buy 1 x 0x3333333333333333333333333333333333333333 #7 for 1 ETH through Seaport; requested NFT recipient (not verified from calldata): ${ACCOUNT} (to ${SEAPORT}, value 1 ETH)`,
     )
+  })
+
+  it("refuses a buy action when asked to accept an offer, before opening a wallet", async () => {
+    ctx.mockClient.post.mockResolvedValueOnce({ steps: [buyStep()] })
+    await expect(
+      offersCommand(ctx.getClient, ctx.getFormat).parseAsync(
+        [
+          "fulfillment-actions",
+          "--body",
+          writeTempJson({
+            offer: {
+              hash: "0xorder",
+              chain: "base",
+              protocol_address: SEAPORT,
+            },
+            fulfiller: { address: ACCOUNT },
+          }),
+          "--send",
+          "--yes",
+        ],
+        { from: "user" },
+      ),
+    ).rejects.toThrow(
+      "this request only accepts acceptOfferAction and itemApprovalAction",
+    )
+    expect(walletMock.createWalletFromEnv).not.toHaveBeenCalled()
   })
 
   it("offers fulfillment-actions --dry-run summarizes the sale", async () => {
@@ -733,28 +760,80 @@ describe("marketplace --send and --dry-run", () => {
     })
   })
 
+  it("listings sweep help documents decimal prices and warns about cross-currency spend", () => {
+    const sweep = listingsCommand(ctx.getClient, ctx.getFormat).commands.find(
+      command => command.name() === "sweep",
+    )
+    const help = sweep?.helpInformation().replace(/\s+/g, " ")
+    expect(help).toContain("--max-price-per-item <amount>")
+    expect(help).toContain("0.05 for 0.05 ETH")
+    expect(help).toContain("funding-token spend for cross-currency sweeps")
+  })
+
+  const sweepArgs = (price: string) => [
+    "sweep",
+    "--collection",
+    "cool-cats",
+    "--max-items",
+    "2",
+    "--max-price-per-item",
+    price,
+    "--buyer",
+    ACCOUNT,
+    "--payment-chain",
+    "base",
+    "--payment-token",
+    "0x0000000000000000000000000000000000000000",
+  ]
+
+  it.each([
+    "10",
+    "0.050000000000000001",
+    "1e-18",
+  ])("listings sweep forwards the exact price string %s to the API", async price => {
+    ctx.mockClient.post.mockResolvedValueOnce({ steps: [] })
+    await listingsCommand(ctx.getClient, ctx.getFormat).parseAsync(
+      sweepArgs(price),
+      { from: "user" },
+    )
+    expect(ctx.mockClient.post).toHaveBeenCalledWith("/api/v2/listings/sweep", {
+      collection_slug: "cool-cats",
+      max_items: 2,
+      max_price_per_item: price,
+      buyer: ACCOUNT,
+      payment: {
+        chain: "base",
+        token_address: "0x0000000000000000000000000000000000000000",
+      },
+    })
+  })
+
+  it.each([
+    "",
+    "0.00",
+    "0e10",
+    "-0.05",
+    "0x10",
+    "0.05 ETH",
+    "Infinity",
+  ])("listings sweep rejects invalid price %j before requesting steps or opening a wallet", async price => {
+    await expect(
+      listingsCommand(ctx.getClient, ctx.getFormat).parseAsync(
+        [...sweepArgs(price), "--send", "--yes"],
+        { from: "user" },
+      ),
+    ).rejects.toThrow("--max-price-per-item must be a positive decimal amount")
+    expect(ctx.mockClient.post).not.toHaveBeenCalled()
+    expect(walletMock.createWalletFromEnv).not.toHaveBeenCalled()
+  })
+
   it("listings sweep --dry-run reports the API's partial-fill errors as warnings", async () => {
     ctx.mockClient.post.mockResolvedValueOnce({
       steps: [buyStep()],
       errors: [{ message: "1 listing became unavailable" }],
     })
     await listingsCommand(ctx.getClient, ctx.getFormat).parseAsync(
-      [
-        "sweep",
-        "--collection",
-        "cool-cats",
-        "--max-items",
-        "2",
-        "--max-price-per-item",
-        "1000",
-        "--buyer",
-        ACCOUNT,
-        "--payment-chain",
-        "base",
-        "--payment-token",
-        "0x0000000000000000000000000000000000000000",
-        "--dry-run",
-      ],
+      [...sweepArgs("1.25"), "--dry-run"],
       { from: "user" },
     )
     expect(lastJson(ctx.consoleSpy)).toMatchObject({
@@ -770,23 +849,7 @@ describe("marketplace --send and --dry-run", () => {
     walletMock.createWalletFromEnv.mockReturnValue(wallet)
     ctx.mockClient.post.mockResolvedValueOnce({ steps: [buyStep(), buyStep()] })
     await listingsCommand(ctx.getClient, ctx.getFormat).parseAsync(
-      [
-        "sweep",
-        "--collection",
-        "cool-cats",
-        "--max-items",
-        "2",
-        "--max-price-per-item",
-        "1000000000000000000",
-        "--buyer",
-        ACCOUNT,
-        "--payment-chain",
-        "base",
-        "--payment-token",
-        "0x0000000000000000000000000000000000000000",
-        "--send",
-        "--yes",
-      ],
+      [...sweepArgs("1.25"), "--send", "--yes"],
       { from: "user" },
     )
     expect(ctx.mockClient.post.mock.calls[0][0]).toBe("/api/v2/listings/sweep")
@@ -853,6 +916,50 @@ describe("marketplace --send and --dry-run", () => {
       ),
     ).rejects.toThrow("Refusing transaction 2")
     expect(wallet.sendTransaction).not.toHaveBeenCalled()
+  })
+
+  it("listings cross-chain-fulfill --send uses the quote's gas limit and hex-only value", async () => {
+    const wallet = createMockWallet()
+    walletMock.createWalletFromEnv.mockReturnValue(wallet)
+    ctx.mockClient.post.mockResolvedValueOnce({
+      transactions: [
+        {
+          chain: "base",
+          to: SEAPORT,
+          data: FULFILL_BASIC_ORDER_CALLDATA,
+          gas_limit: "204321",
+          value: null,
+          value_hex: "0x2a",
+        },
+      ],
+    })
+    await listingsCommand(ctx.getClient, ctx.getFormat).parseAsync(
+      [
+        "cross-chain-fulfill",
+        "--hashes",
+        "0xorder",
+        "--listing-chain",
+        "base",
+        "--protocol-address",
+        SEAPORT,
+        "--fulfiller",
+        ACCOUNT,
+        "--payment-chain",
+        "base",
+        "--payment-token",
+        WETH,
+        "--send",
+        "--yes",
+      ],
+      { from: "user" },
+    )
+    expect(wallet.sendTransaction).toHaveBeenCalledExactlyOnceWith({
+      to: SEAPORT,
+      data: FULFILL_BASIC_ORDER_CALLDATA,
+      chainId: 8453,
+      gas: "204321",
+      value: "42",
+    })
   })
 
   it("orders cancel-actions --send cancels through Seaport", async () => {

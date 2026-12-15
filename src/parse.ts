@@ -41,12 +41,29 @@ export function pathSegment(value: string): string {
   return encodeURIComponent(value)
 }
 
+export function splitCommaSeparatedOption(
+  value?: string,
+): string[] | undefined {
+  return value
+    ?.split(",")
+    .map(item => item.trim())
+    .filter(Boolean)
+}
+
 export function parseIntOption(value: string, name: string): number {
   const parsed = Number(value)
   if (!/^[+-]?\d+$/.test(value) || !Number.isSafeInteger(parsed)) {
     throw new Error(`Invalid value for ${name}: "${value}" is not an integer`)
   }
   return parsed
+}
+
+export function parseOrderPageLimit(value: string): number {
+  const limit = parseIntOption(value, "--limit")
+  if (limit < 1 || limit > 200) {
+    throw new Error("--limit must be between 1 and 200")
+  }
+  return limit
 }
 
 /**

@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { swapsCommand } from "../../src/commands/swaps.js"
 import { type CommandTestContext, createCommandTestContext } from "../mocks.js"
@@ -18,6 +21,67 @@ describe("swapsCommand", () => {
     expect(cmd.name()).toBe("swaps")
     const subcommands = cmd.commands.map(c => c.name())
     expect(subcommands).toContain("quote")
+  })
+
+  it("returns unsigned multi-asset quote data without signing", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "opensea-swap-request-"))
+    const file = join(dir, "request.json")
+    const request = {
+      address: "wallet",
+      from_assets: [{ chain: "base", contract: "token-a", amount: "100" }],
+      to_assets: [{ chain: "base", contract: "token-b", amount: "0" }],
+      slippage_bps: 50,
+    }
+    const response = {
+      quote: {
+        costs: [],
+        estimated_duration_ms: 30000,
+        marketplace_fee_bps: 50,
+        route_errors: [],
+        routes: [],
+        slippage_bps: 50,
+        slippage_tolerance: 0.5,
+        total_cost_usd: 12.5,
+        total_price_usd: 13,
+      },
+      transactions: [
+        { chain: "base", to: "0xrecipient", data: "0x1234", value: "100" },
+      ],
+    }
+    ctx.mockClient.post.mockResolvedValue(response)
+    writeFileSync(file, JSON.stringify(request))
+    try {
+      await swapsCommand(ctx.getClient, ctx.getFormat).parseAsync(
+        ["multi-asset-quote", "--request", file],
+        { from: "user" },
+      )
+      expect(ctx.mockClient.post).toHaveBeenCalledWith(
+        "/api/v2/swap/execute",
+        request,
+      )
+      expect(ctx.consoleSpy).toHaveBeenCalledWith(
+        JSON.stringify(response, null, 2),
+      )
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it("rejects an invalid multi-asset request before making a call", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "opensea-swap-request-"))
+    const file = join(dir, "request.json")
+    writeFileSync(file, "{")
+    try {
+      await expect(
+        swapsCommand(ctx.getClient, ctx.getFormat).parseAsync(
+          ["multi-asset-quote", "--request", file],
+          { from: "user" },
+        ),
+      ).rejects.toThrow("Could not parse --request")
+      expect(ctx.mockClient.post).not.toHaveBeenCalled()
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 
   it("forwards Solana quote options and preserves exact integer strings", async () => {

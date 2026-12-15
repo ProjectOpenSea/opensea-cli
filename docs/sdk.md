@@ -23,6 +23,25 @@ const client = new OpenSeaCLI({ apiKey: process.env.OPENSEA_API_KEY })
 | `retryBaseDelay` | `number` | `1000` | Base backoff in milliseconds, doubled per retry |
 | `authToken` | `string` | none | Wallet auth token for endpoints that need a scope |
 
+## Profile
+
+Profile writes require a wallet token with `write:profile`; public shelves require only an API key.
+
+```typescript
+const shelves = await client.profile.shelves("0x123")
+await client.profile.settings({ displayName: "Alice" })
+await client.profile.claimUsername({ username: "alice" })
+await client.profile.setNftPfp({ chain: "ethereum", contractAddress: "0x123", tokenId: "1" })
+await client.profile.clearNftPfp()
+const upload = await client.profile.createImageUpload({ imageType: "profile_picture", contentType: "image/png" })
+await client.profile.createShelf({ title: "Favorites", items: [{ chain: "ethereum", contract_address: "0x123", token_id: "1" }] })
+await client.profile.reorderShelves({ shelf_ids: ["shelf-id"] })
+await client.profile.updateShelf("shelf-id", { title: "New title" })
+await client.profile.deleteShelf("shelf-id")
+```
+
+The image upload method returns an upload context, not the uploaded image.
+
 ## Collections
 
 ```typescript
@@ -51,6 +70,15 @@ const { collections: pfpRanking } = await client.collections.topPfp({
   limit: 10,
   chains: ["base", "ethereum"],
 })
+```
+
+Collection editor operations require a wallet token with `write:collections`:
+
+```typescript
+await client.collections.modify("my-collection", { name: "New name" })
+await client.collections.updateMetadata("my-collection", { hero: null })
+await client.collections.setVisibility("my-collection", { hidden: false })
+const upload = await client.collections.createImageUpload("my-collection", "profile_picture", "image/png")
 ```
 
 ## NFTs
@@ -153,8 +181,13 @@ const offer = await client.offers.post("ethereum", "seaport", signedOrder)
 const built = await client.offers.build(buildOfferRequest)
 const criteriaOffer = await client.offers.postCriteria(signedCriteriaOffer)
 
+// Build unsigned creation steps; this does not sign or submit an offer.
+const { steps } = await client.offers.actions(createOfferActionsRequest)
+
 const fulfillment = await client.offers.fulfillmentData(fulfillmentRequest)
 ```
+
+`client.listings.fulfillmentActions(request)` and `client.offers.fulfillmentActions(request)` take the wire-format JSON described in the [CLI reference](cli-reference.md#offers) and return ordered unsigned `steps`. `client.listings.crossChainFulfillmentData({ listings, fulfillerAddress, paymentChain, paymentTokenAddress, recipient })` returns ordered `transactions`, including `gas_limit` and structured `svm` data when provided. Each element in `listings` takes `hash`, `chain`, and `protocolAddress`.
 
 ## Orders
 
@@ -163,6 +196,10 @@ const { order } = await client.orders.get("ethereum", "0x...", "0x...")
 
 // Minimum, maximum and preset durations in seconds for an EVM order type
 const limits = await client.orders.durationLimits("item_offer")
+
+// Cancel a SignedZone order offchain with wallet auth.
+// Previously issued fulfillment signatures can fill until the returned timestamp.
+const cancelled = await client.orders.cancel("ethereum", "0x...", "0x...")
 ```
 
 ## Drops and cross-chain minting
@@ -174,6 +211,8 @@ const tx = await client.drops.mint("my-drop", {
   minter: "0x1111111111111111111111111111111111111111",
   quantity: 1,
   skipBalanceCheck: true,
+  expectedStageUuid: "stage-uuid",
+  maxMintPrice: "10000000000000000", // total price in native-token wei, excluding gas
 })
 
 const mint = await client.drops.crossChainMint("pyro-on-ape", {
@@ -217,6 +256,12 @@ await uploadToContext(context, new Blob([csvBytes]), {
 })
 ```
 
+The same client exposes `saveEdits`, `createAllowlistUpload`, `validateAllowlist`,
+`savePrerevealItem`, `saveItem`, `updateSelfMintItem` and `updateItem` on
+`creator.drops`. These take the generated API request shapes; `saveEdits` replaces
+the complete stage set. `creator.drops.eligibility(slug)` requires
+`read:eligibility` instead of `write:drops`.
+
 `uploadItemMedia` saves a set of media files as the drop's items, replacing any
 it already has. It puts every file in one upload batch (a new UUID unless you
 pass `uploadBatchId`), requests upload contexts 50 files at a time, uploads each
@@ -246,6 +291,8 @@ const result = await creator.drops.uploadItemMedia(
 To run the steps yourself, pass one `upload_batch_id` to every
 `createItemMediaUpload` call, upload each context with `uploadToContext`, then
 call `saveItemMediaBatch("my-drop", { upload_batch_id, filenames })`.
+
+`client.assets.transfer(request)` builds unsigned transfer and approval `steps` from the [asset transfer request body](cli-reference.md#asset-transfers). These helpers use an API key; they do not require a wallet scope, sign, or submit transactions.
 
 ## Events
 
@@ -282,7 +329,50 @@ const { asset_events, next } = await client.events.byNFT(
 `events.list` has no chain filter. For events on one chain, use `byAccount`
 with `chain`, or `byNFT`.
 
+## Saved tools
+
+Configure `authToken` with the API key. Listing needs `read:tools`; saving and
+removing need `write:tools`. Request and query fields use the API's snake_case.
+
+```typescript
+const page = await client.tools.listSaved({ toolkit_name: "research", limit: 20 })
+const tool = { registry_chain: "8453", registry_addr: "0x123...", tool_id: "1", toolkit_name: "research" }
+await client.tools.save(tool)
+await client.tools.removeSaved(tool)
+```
+
 ## Accounts
+
+Wallet linking requires `write:wallets`. `walletLinkNonce()` returns a single-use nonce and statement to sign verbatim within ten minutes; submit the signed wire-format SIWX body with `linkWallet(body)`. Use `unlinkWallet(address)` to unlink a wallet.
+
+```typescript
+// Requires read:packs and an address belonging to the authenticated account.
+const rips = await client.accounts.packRips("0x123", { category: ["cards"], limit: 50 })
+```
+
+Keep filters unchanged when following the returned cursor.
+
+Social reads require `read:social`; follow and watch changes require `write:social`:
+
+```typescript
+const relationship = await client.accounts.relationship("alice")
+const followers = await client.accounts.followers("alice", { limit: 20, cursor: "cursor" })
+const following = await client.accounts.following("alice")
+await client.accounts.follow("alice")
+await client.accounts.unfollow("alice")
+await client.accounts.watch("alice")
+await client.accounts.unwatch("alice")
+```
+
+Watchlist reads require `read:favorites`; writes require `write:favorites`:
+
+```typescript
+const tokens = await client.accounts.tokenWatchlist("0x123...")
+const perpetuals = await client.accounts.perpetualWatchlist("0x123...")
+const entry = { type: "COLLECTION" as const, slug: "mfers" }
+await client.accounts.addWatchlistEntry(entry)
+await client.accounts.removeWatchlistEntry(entry)
+```
 
 ```typescript
 const account = await client.accounts.get("0x123...")
@@ -292,6 +382,10 @@ const portfolio = await client.accounts.portfolio("0x123...", {
   chains: ["ethereum", "base"], // optional; all supported chains by default
 })
 ```
+
+Portfolio history takes `timeframe`, not `chains`. Profile offers, received offers,
+listings, and favorites can return a `null` `next` cursor. Favorites return summary
+NFTs; use an NFT detail lookup for fields such as `owners`.
 
 NFT positions require `authToken` with the API key in `OpenSeaCLI` configuration.
 
@@ -319,6 +413,9 @@ const declared = await client.agent.declare() // { is_agent, changed }
 const proposal = await client.agent.propose("0xowner...", "AGENT")
 const confirmed = await client.agent.confirm("0xagent...", "OWNER")
 const revoked = await client.agent.revoke("0xowner...", "AGENT") // { removed }
+// Confirm and revoke can instead target the account ID returned by the API.
+await client.agent.confirm({ accountId: "account-id" }, "OWNER")
+await client.agent.revoke({ accountId: "account-id" }, "AGENT")
 const withdrawn = await client.agent.withdraw()
 
 // Requires read:wallets, not write:wallets.
@@ -341,6 +438,11 @@ Log in with both scopes or `agent.list()` returns 403:
 ```
 
 ## Tokens
+
+```typescript
+const groups = await client.tokens.groups({ limit: 10, cursor: "cursor_string" })
+const group = await client.tokens.group("ethereum")
+```
 
 ```typescript
 const { tokens, next } = await client.tokens.trending({

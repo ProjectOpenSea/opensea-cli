@@ -1,31 +1,30 @@
 import { readFileSync } from "node:fs"
 import { basename } from "node:path"
 import { uploadToContext } from "@opensea/sdk"
-import { Command } from "commander"
+import { Argument, Command, Option } from "commander"
 import type { OpenSeaClient } from "../client.js"
 import type { OutputFormat } from "../output.js"
 import { formatOutput, outputGet } from "../output.js"
 import {
   addChainOption,
   addPaginationOptions,
-  addSortDirectionOption,
   parseBooleanOption,
   parseFloatOption,
   parseIntOption,
   pathSegment,
   readJsonBodyOption,
+  splitCommaSeparatedOption,
 } from "../parse.js"
 import { CollectionsAPI } from "../sdk.js"
 import type {
   BatchCollectionsRequest,
   Chain,
   CollectionBatchResponse,
-  CollectionOfferAggregatesPaginatedResponse,
+  CollectionImageType,
   CollectionOrderBy,
   ModifyCollectionRequest,
   RevertCollectionRaritySettingRequest,
   SetCollectionRaritySettingRequest,
-  SetCollectionVisibilityRequest,
   UpdateCollectionMetadataRequest,
 } from "../types/index.js"
 import { WALLET_PROVIDERS } from "../wallet/index.js"
@@ -40,6 +39,31 @@ const PAGE_MEDIA_PLACEMENTS = [
   "overview_background",
   "team",
 ]
+
+const COLLECTION_IMAGE_TYPES = [
+  "profile_picture",
+  "banner_image",
+] satisfies CollectionImageType[]
+
+const FLOOR_PRICE_TIMEFRAMES = [
+  "one_minute",
+  "five_minutes",
+  "fifteen_minutes",
+  "one_hour",
+  "one_day",
+  "seven_days",
+  "thirty_days",
+  "one_year",
+  "all_time",
+]
+
+function parseAnalyticsLimit(value: string): number {
+  const limit = parseIntOption(value, "--limit")
+  if (limit < 1 || limit > 100) {
+    throw new Error("--limit must be between 1 and 100")
+  }
+  return limit
+}
 
 const RARITY_MODES = ["frequency", "exclude", "higher_is_rarer"] as const
 type RarityMode = SetCollectionRaritySettingRequest["mode"]
@@ -163,13 +187,16 @@ export function collectionsCommand(
       .argument("<slug>", "Collection slug"),
     "Number of results (max 100)",
   ).action(async (slug: string, options: { limit: string; next?: string }) => {
+    const limit = parseIntOption(options.limit, "--limit")
+    if (limit < 1 || limit > 100)
+      throw new Error("--limit must be between 1 and 100")
     const client = getClient()
     await outputGet(
       client,
       getFormat(),
       `/api/v2/collections/${pathSegment(slug)}/pfp-profiles`,
       {
-        limit: parseIntOption(options.limit, "--limit"),
+        limit,
         cursor: options.next,
       },
     )
@@ -207,27 +234,34 @@ export function collectionsCommand(
       minFloorPriceUsd?: string
       maxFloorPriceUsd?: string
     }) => {
+      const limit = parseIntOption(options.limit, "--limit")
+      if (limit < 1 || limit > 50)
+        throw new Error("--limit must be between 1 and 50")
+      const minFloor =
+        options.minFloorPriceUsd !== undefined
+          ? parseFloatOption(options.minFloorPriceUsd, "--min-floor-price-usd")
+          : undefined
+      const maxFloor =
+        options.maxFloorPriceUsd !== undefined
+          ? parseFloatOption(options.maxFloorPriceUsd, "--max-floor-price-usd")
+          : undefined
+      if (
+        minFloor !== undefined &&
+        maxFloor !== undefined &&
+        minFloor > maxFloor
+      ) {
+        throw new Error(
+          "--min-floor-price-usd must not exceed --max-floor-price-usd",
+        )
+      }
+      const chains = splitCommaSeparatedOption(options.chains)
       const client = getClient()
       await outputGet(client, getFormat(), "/api/v2/pfp/top-collections", {
-        limit: parseIntOption(options.limit, "--limit"),
-        chains:
-          [options.chain, options.chains].filter(Boolean).join(",") ||
-          undefined,
-        categories: options.categories,
-        min_floor_price_usd:
-          options.minFloorPriceUsd !== undefined
-            ? parseFloatOption(
-                options.minFloorPriceUsd,
-                "--min-floor-price-usd",
-              )
-            : undefined,
-        max_floor_price_usd:
-          options.maxFloorPriceUsd !== undefined
-            ? parseFloatOption(
-                options.maxFloorPriceUsd,
-                "--max-floor-price-usd",
-              )
-            : undefined,
+        limit,
+        chains: options.chain ? [options.chain, ...(chains ?? [])] : chains,
+        categories: splitCommaSeparatedOption(options.categories),
+        min_floor_price_usd: minFloor,
+        max_floor_price_usd: maxFloor,
       })
     },
   )
@@ -247,7 +281,7 @@ export function collectionsCommand(
       )
       .option(
         "--category <category>",
-        "Category (art, gaming, memberships, music, pfps, photography, domain-names, virtual-worlds, sports-collectibles)",
+        "Category (e.g. art, gaming, memberships, music, pfps, photography, domain-names, virtual-worlds, sports-collectibles, physical-collectibles)",
       ),
     "Number of results (max 100)",
   ).action(
@@ -261,7 +295,7 @@ export function collectionsCommand(
       const client = getClient()
       await outputGet(client, getFormat(), "/api/v2/collections/trending", {
         timeframe: options.timeframe,
-        chains: options.chains,
+        chains: splitCommaSeparatedOption(options.chains),
         category: options.category,
         limit: parseIntOption(options.limit, "--limit"),
         cursor: options.next,
@@ -286,7 +320,7 @@ export function collectionsCommand(
       )
       .option(
         "--category <category>",
-        "Category (art, gaming, memberships, music, pfps, photography, domain-names, virtual-worlds, sports-collectibles)",
+        "Category (e.g. art, gaming, memberships, music, pfps, photography, domain-names, virtual-worlds, sports-collectibles, physical-collectibles)",
       ),
     "Number of results (max 100)",
     "50",
@@ -301,7 +335,7 @@ export function collectionsCommand(
       const client = getClient()
       await outputGet(client, getFormat(), "/api/v2/collections/top", {
         sort_by: options.sortBy,
-        chains: options.chains,
+        chains: splitCommaSeparatedOption(options.chains),
         category: options.category,
         limit: parseIntOption(options.limit, "--limit"),
         cursor: options.next,
@@ -340,52 +374,61 @@ export function collectionsCommand(
       console.log(formatOutput(result, getFormat()))
     })
 
-  addSortDirectionOption(
-    addPaginationOptions(
-      cmd
-        .command("offer-aggregates")
-        .description("Get top offers for a collection grouped by price level")
-        .argument("<slug>", "Collection slug")
-        .option(
-          "--include-depth",
-          "Include capped two-sided listing and offer depth",
-        ),
-      "Number of results (max 100)",
-    ),
-  ).action(
-    async (
-      slug: string,
-      options: {
-        limit: string
-        next?: string
-        sortDirection?: string
-        includeDepth?: boolean
-      },
-    ) => {
-      const client = getClient()
-      const result =
-        await client.get<CollectionOfferAggregatesPaginatedResponse>(
+  addPaginationOptions(
+    cmd
+      .command("offer-aggregates")
+      .description("Get top offers for a collection grouped by price level")
+      .argument("<slug>", "Collection slug")
+      .option(
+        "--include-depth",
+        "Include capped two-sided listing and offer depth",
+      ),
+    "Number of results (max 100)",
+  )
+    .addOption(
+      new Option("--sort-direction <dir>", "Sort direction").choices([
+        "asc",
+        "desc",
+      ]),
+    )
+    .action(
+      async (
+        slug: string,
+        options: {
+          limit: string
+          next?: string
+          sortDirection?: string
+          includeDepth?: boolean
+        },
+      ) => {
+        const limit = parseAnalyticsLimit(options.limit)
+        await outputGet(
+          getClient(),
+          getFormat(),
           `/api/v2/collections/${pathSegment(slug)}/offer_aggregates`,
           {
             include_depth: options.includeDepth,
-            limit: parseIntOption(options.limit, "--limit"),
+            limit,
             cursor: options.next,
             sort_direction: options.sortDirection,
           },
         )
-      console.log(formatOutput(result, getFormat()))
-    },
-  )
+      },
+    )
 
-  addSortDirectionOption(
-    addPaginationOptions(
-      cmd
-        .command("holders")
-        .description("Get holders of a collection")
-        .argument("<slug>", "Collection slug"),
-      "Number of results (max 100)",
-    ),
+  addPaginationOptions(
+    cmd
+      .command("holders")
+      .description("Get holders of a collection")
+      .argument("<slug>", "Collection slug"),
+    "Number of results (max 100)",
   )
+    .addOption(
+      new Option("--sort-direction <dir>", "Sort direction").choices([
+        "asc",
+        "desc",
+      ]),
+    )
     .option("--owned-by <address>", "Filter to a single owner address")
     .action(
       async (
@@ -397,13 +440,13 @@ export function collectionsCommand(
           ownedBy?: string
         },
       ) => {
-        const client = getClient()
+        const limit = parseAnalyticsLimit(options.limit)
         await outputGet(
-          client,
+          getClient(),
           getFormat(),
           `/api/v2/collections/${pathSegment(slug)}/holders`,
           {
-            limit: parseIntOption(options.limit, "--limit"),
+            limit,
             cursor: options.next,
             sort_direction: options.sortDirection,
             owned_by: options.ownedBy,
@@ -416,9 +459,11 @@ export function collectionsCommand(
     .command("floor-prices")
     .description("Get a collection's floor-price history")
     .argument("<slug>", "Collection slug")
-    .option(
-      "--timeframe <window>",
-      "Time window (one_minute, five_minutes, fifteen_minutes, one_hour, one_day, seven_days, thirty_days, one_year, all_time)",
+    .addOption(
+      new Option(
+        "--timeframe <window>",
+        "Time window (API default: one_day)",
+      ).choices(FLOOR_PRICE_TIMEFRAMES),
     )
     .option("--resolution <count>", "Number of data points to return")
     .action(
@@ -433,9 +478,10 @@ export function collectionsCommand(
           `/api/v2/collections/${pathSegment(slug)}/floor_prices`,
           {
             timeframe: options.timeframe,
-            resolution: options.resolution
-              ? parseIntOption(options.resolution, "--resolution")
-              : undefined,
+            resolution:
+              options.resolution === undefined
+                ? undefined
+                : parseIntOption(options.resolution, "--resolution"),
           },
         )
       },
@@ -444,42 +490,39 @@ export function collectionsCommand(
   cmd
     .command("modify")
     .description(
-      "Edit a collection's settings (name, description, fees, etc.) — collection editor auth required",
+      "Edit a collection's settings (requires a collection editor wallet token with write:collections)",
     )
     .argument("<slug>", "Collection slug")
     .requiredOption(
       "--body <path>",
-      "Path to JSON file with the ModifyCollectionRequest body",
+      "Path to a JSON object with snake_case API fields; only supplied fields change",
     )
     .action(async (slug: string, options: { body: string }) => {
-      const client = getClient()
       const request = readJsonBodyOption<ModifyCollectionRequest>(
         options.body,
         "--body",
       )
-      const result = await client.patch(
-        `/api/v2/collections/${pathSegment(slug)}`,
-        request,
-      )
+      const result = await new CollectionsAPI(getClient()).modify(slug, request)
       console.log(formatOutput(result, getFormat()))
     })
 
   cmd
     .command("update-metadata")
-    .description("Update a collection's about/hero/overview metadata")
+    .description(
+      "Update a collection page (requires a collection editor wallet token with write:collections)",
+    )
     .argument("<slug>", "Collection slug")
     .requiredOption(
       "--body <path>",
-      "Path to JSON file with the UpdateCollectionMetadataRequest body",
+      "Path to a JSON object with snake_case API fields; sending overview replaces all modules",
     )
     .action(async (slug: string, options: { body: string }) => {
-      const client = getClient()
       const request = readJsonBodyOption<UpdateCollectionMetadataRequest>(
         options.body,
         "--body",
       )
-      const result = await client.patch(
-        `/api/v2/collections/${pathSegment(slug)}/metadata`,
+      const result = await new CollectionsAPI(getClient()).updateMetadata(
+        slug,
         request,
       )
       console.log(formatOutput(result, getFormat()))
@@ -499,50 +542,48 @@ export function collectionsCommand(
 
   cmd
     .command("set-visibility")
-    .description("Show or hide a collection")
+    .description(
+      "Show or hide a collection (requires the owner wallet token with write:collections)",
+    )
     .argument("<slug>", "Collection slug")
     .requiredOption(
       "--hidden <boolean>",
       "Whether the collection should be hidden (true or false)",
     )
     .action(async (slug: string, options: { hidden: string }) => {
-      if (options.hidden !== "true" && options.hidden !== "false") {
-        throw new Error("--hidden must be 'true' or 'false'")
-      }
-      const client = getClient()
-      const body: SetCollectionVisibilityRequest = {
-        hidden: options.hidden === "true",
-      }
-      const result = await client.patch(
-        `/api/v2/collections/${pathSegment(slug)}/visibility`,
-        body,
-      )
+      const hidden = parseBooleanOption(options.hidden, "--hidden")
+      const result = await new CollectionsAPI(getClient()).setVisibility(slug, {
+        hidden,
+      })
       console.log(formatOutput(result, getFormat()))
     })
 
   cmd
     .command("upload-image")
     .description(
-      "Request a presigned upload for a collection logo or banner image",
+      "Request a presigned logo or banner upload (requires a wallet token with write:collections)",
     )
     .argument("<slug>", "Collection slug")
-    .argument(
-      "<image_type>",
-      "Image type: profile_picture (the logo) or banner_image",
+    .addArgument(
+      new Argument(
+        "<image_type>",
+        "Image type (profile_picture is the logo)",
+      ).choices(COLLECTION_IMAGE_TYPES),
     )
     .requiredOption(
       "--content-type <mime>",
-      "MIME type of the image to upload (e.g. image/png)",
+      "Exact MIME type of the image bytes (e.g. image/png)",
     )
     .action(
       async (
         slug: string,
-        imageType: string,
+        imageType: CollectionImageType,
         options: { contentType: string },
       ) => {
-        const client = getClient()
-        const result = await client.post(
-          `/api/v2/collections/${pathSegment(slug)}/images/${pathSegment(imageType)}?content_type=${encodeURIComponent(options.contentType)}`,
+        const result = await new CollectionsAPI(getClient()).createImageUpload(
+          slug,
+          imageType,
+          options.contentType,
         )
         console.log(formatOutput(result, getFormat()))
       },

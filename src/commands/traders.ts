@@ -32,9 +32,13 @@ export function tradersCommand(
     async (
       options: Omit<TraderLeaderboardOptions, "limit"> & { limit: string },
     ) => {
+      const limit = parseIntOption(options.limit, "--limit")
+      if (limit < 1 || limit > 100) {
+        throw new Error("--limit must be between 1 and 100")
+      }
       await outputGet(getClient(), getFormat(), "/api/v2/traders", {
         timeframe: options.timeframe,
-        limit: parseIntOption(options.limit, "--limit"),
+        limit,
         cursor: options.next,
       } satisfies TraderLeaderboardQuery)
     },
