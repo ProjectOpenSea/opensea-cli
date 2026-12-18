@@ -1,5 +1,12 @@
 # @opensea/cli
 
+## 6.4.1
+
+### Patch Changes
+
+- Updated dependencies [c9825ea]
+  - @opensea/sdk@17.0.0
+
 ## 6.4.0
 
 ### Minor Changes
